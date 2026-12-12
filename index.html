@@ -1,0 +1,2299 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Արքայական Շախմատ</title>
+  <script src="https://cdn.jsdelivr.net/npm/socket.io@4.7.5/client-dist/socket.io.min.js" defer></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --bg: #16191e;
+      --bg-dark: #101317;
+      --card: #1f242c;
+      --card-2: #272d37;
+      --border: #323946;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --green-dark: #059669;
+      --board-light: #f0ece1;
+      --board-dark: #4c7a67;
+      --gold: #f59e0b;
+    }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    input {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    #app {
+      width: 100%;
+      max-width: 480px;
+      height: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      height: 52px;
+      flex-shrink: 0;
+      background: var(--bg-dark);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      z-index: 20;
+    }
+    .top-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .icon-btn {
+      width: 36px; height: 36px; border: none; border-radius: 8px;
+      background: transparent; color: var(--text); font-size: 20px;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .icon-btn:active { background: var(--card-2); }
+    .top-title {
+      font-size: 17px; font-weight: 800; color: var(--text);
+      display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .home-top-left { display: flex; align-items: center; gap: 8px; }
+    .av-square {
+      width: 30px; height: 30px; border-radius: 8px; background: var(--card-2);
+      display: flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer;
+      border: 1px solid var(--border);
+    }
+    .trophy-pill { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 800; color: var(--gold); }
+    .top-right-icons { display: flex; align-items: center; gap: 4px; }
+    .pro-badge {
+      font-size: 10px; font-weight: 800; background: linear-gradient(135deg, #fbbf24, #d97706);
+      color: #111; padding: 2px 6px; border-radius: 4px;
+    }
+
+    /* Screens */
+    .screen {
+      flex: 1; display: none; flex-direction: column;
+      padding: 14px 16px; overflow-y: auto; gap: 12px;
+    }
+    .screen.active { display: flex; }
+
+    /* Original 2D Welcome Screen (Queen & Knight) */
+    .welcome-screen {
+      justify-content: space-between;
+      padding: 18px 18px 24px;
+      background: radial-gradient(circle at 50% 30%, #232b38 0%, #16191e 60%, #0f1216 100%);
+    }
+    .welcome-stage {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    }
+    .hero-2d-card {
+      width: 210px; height: 165px;
+      border-radius: 24px;
+      background: linear-gradient(145deg, rgba(16,185,129,0.14), rgba(245,158,11,0.08));
+      border: 1.5px solid rgba(255,255,255,0.08);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 18px 36px rgba(0,0,0,0.45);
+      margin-bottom: 18px;
+    }
+    .welcome-headline { font-size: 27px; font-weight: 900; line-height: 1.2; margin: 0 0 8px; color: #fff; }
+    .welcome-sub { font-size: 13px; color: var(--muted); margin: 0; max-width: 280px; line-height: 1.4; }
+    .welcome-actions { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+    .or-divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; font-weight: 700; }
+    .or-divider::before, .or-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    /* Buttons & Cards */
+    .c-btn-green {
+      width: 100%; padding: 15px 18px; border: none; border-radius: 12px;
+      background: linear-gradient(180deg, #10b981, #059669);
+      box-shadow: 0 4px 0 #047857;
+      color: #fff; font-size: 17px; font-weight: 800; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px; transition: transform 0.08s;
+    }
+    .c-btn-green:active { transform: translateY(3px); box-shadow: 0 1px 0 #047857; }
+    .c-btn-dark {
+      width: 100%; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px;
+      background: var(--card); color: var(--text); font-size: 15px; font-weight: 700;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px;
+    }
+    .c-btn-dark:active { background: var(--card-2); }
+    .menu-row-btn { justify-content: center; min-height: 50px; }
+    .time-pill {
+      width: 100%; padding: 13px 16px; border-radius: 12px; background: var(--card);
+      border: 1px solid var(--border); color: var(--text); font-size: 15px; font-weight: 700;
+      display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+    }
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .field-lbl { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; display: block; }
+    .c-input {
+      width: 100%; padding: 13px 14px; border-radius: 10px; border: 1.5px solid var(--border);
+      background: var(--bg-dark); color: var(--text); font-size: 15px; font-weight: 600; outline: none;
+    }
+    .c-input:focus { border-color: var(--green); }
+    .c-input:disabled { opacity: 0.65; cursor: not-allowed; }
+    .err-msg { font-size: 12px; color: #f87171; font-weight: 600; min-height: 16px; }
+
+    /* Home Dashboard */
+    .quick-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .q-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+      cursor: pointer; text-align: center;
+    }
+    .q-card:active { background: var(--card-2); }
+    .q-ico { font-size: 26px; }
+    .q-title { font-size: 12px; font-weight: 800; color: var(--text); }
+    .q-sub { font-size: 11px; color: var(--muted); }
+    .sec-head { display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 800; margin-top: 4px; }
+    .sec-link { font-size: 12px; color: var(--green); font-weight: 700; cursor: pointer; }
+    .ratings-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .rate-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 8px; text-align: center;
+    }
+    .rate-val { font-size: 18px; font-weight: 900; margin: 4px 0 2px; }
+    .rate-lbl { font-size: 11px; color: var(--muted); font-weight: 700; }
+
+    /* Sticky Play CTA + Bottom Nav */
+    .sticky-play-wrap {
+      padding: 8px 14px;
+      background: linear-gradient(180deg, rgba(22,25,30,0) 0%, #16191e 30%);
+      flex-shrink: 0; display: none;
+    }
+    .sticky-play-wrap.visible { display: block; }
+    .bottom-nav {
+      height: 58px; background: var(--bg-dark); border-top: 1px solid var(--border);
+      display: none; grid-template-columns: repeat(5, 1fr); flex-shrink: 0;
+    }
+    .bottom-nav.visible { display: grid; }
+    .nav-item {
+      background: none; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; font-size: 10px; font-weight: 700; cursor: pointer;
+    }
+    .nav-item.active { color: var(--green); }
+    .nav-ico { font-size: 19px; line-height: 1; }
+
+    /* Lists, Tabs, Side Picker, Bots, Time */
+    .side-row { display: flex; gap: 10px; justify-content: center; }
+    .side-box {
+      flex: 1; max-width: 96px; height: 54px; border-radius: 10px; background: var(--card);
+      border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 26px; cursor: pointer;
+    }
+    .side-box.selected { border-color: var(--green); background: rgba(16,185,129,0.16); }
+    .tab-bar { display: flex; border-bottom: 2px solid var(--border); margin-bottom: 4px; }
+    .tab-btn {
+      flex: 1; padding: 10px; background: none; border: none; color: var(--muted);
+      font-size: 14px; font-weight: 700; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px;
+    }
+    .tab-btn.active { color: var(--text); border-bottom-color: var(--green); }
+    .list-item {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 11px 13px; display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer;
+    }
+    .list-item:active { background: var(--card-2); }
+    .li-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .li-av {
+      width: 38px; height: 38px; border-radius: 8px; background: var(--card-2);
+      display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0;
+    }
+    .li-title { font-size: 14px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .li-sub { font-size: 12px; color: var(--muted); }
+    .mini-green {
+      padding: 7px 12px; border: none; border-radius: 8px; background: var(--green);
+      color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; flex-shrink: 0;
+    }
+    .mini-dark {
+      padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card-2);
+      color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+    }
+    .bot-tier-lbl { font-size: 13px; font-weight: 800; color: var(--muted); margin-top: 6px; }
+    .bots-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .bot-card {
+      background: var(--card); border: 2px solid transparent; border-radius: 10px;
+      padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; text-align: center;
+    }
+    .bot-card.selected { border-color: var(--green); background: rgba(16,185,129,0.15); }
+    .bot-av { font-size: 26px; line-height: 1.1; }
+    .bot-name { font-size: 11px; font-weight: 700; color: var(--text); width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bot-elo { font-size: 10px; color: var(--muted); font-weight: 700; }
+    .tc-group-title { font-size: 13px; font-weight: 800; color: var(--muted); }
+    .tc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .tc-btn {
+      padding: 11px 6px; border-radius: 10px; background: var(--card); border: 2px solid transparent;
+      color: var(--text); font-size: 14px; font-weight: 700; cursor: pointer; text-align: center;
+    }
+    .tc-btn.selected { border-color: var(--green); background: rgba(16,185,129,0.16); }
+
+    /* Toggles */
+    .setting-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06); gap: 10px;
+    }
+    .setting-row:last-child { border-bottom: none; }
+    .setting-lbl { font-size: 14px; font-weight: 600; color: var(--text); }
+    .toggle {
+      width: 46px; height: 26px; border-radius: 13px; background: #3b424d;
+      position: relative; cursor: pointer; flex-shrink: 0; transition: background 0.18s;
+    }
+    .toggle.on { background: var(--green); }
+    .toggle-knob {
+      width: 20px; height: 20px; border-radius: 50%; background: #fff;
+      position: absolute; top: 3px; left: 3px; transition: transform 0.18s;
+    }
+    .toggle.on .toggle-knob { transform: translateX(20px); }
+
+    /* Game Screen */
+    .game-screen { padding: 6px 0 0; gap: 6px; justify-content: space-between; }
+    .eval-wrap { padding: 0 12px; display: none; align-items: center; gap: 8px; }
+    .eval-wrap.visible { display: flex; }
+    .eval-track { flex: 1; height: 14px; background: #2c333d; border-radius: 4px; overflow: hidden; }
+    .eval-white { height: 100%; width: 50%; background: #f1f5f9; transition: width 0.3s ease; }
+    .eval-score { font-size: 12px; font-weight: 800; min-width: 42px; text-align: right; }
+    .coach-bar { margin: 0 12px; display: none; align-items: flex-start; gap: 10px; }
+    .coach-bar.visible { display: flex; }
+    .coach-av {
+      width: 38px; height: 38px; border-radius: 8px; background: var(--card-2);
+      display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0;
+    }
+    .coach-bubble {
+      flex: 1; background: #f8fafc; color: #0f172a; border-radius: 10px;
+      padding: 8px 11px; font-size: 13px; font-weight: 600; line-height: 1.35;
+    }
+    .moves-strip {
+      height: 24px; padding: 0 12px; display: flex; align-items: center; gap: 8px;
+      overflow-x: auto; font-size: 12px; color: var(--muted); white-space: nowrap; flex-shrink: 0;
+    }
+    .mv-chip { padding: 2px 6px; border-radius: 4px; background: var(--card); color: var(--text); font-weight: 700; }
+    .player-bar { padding: 4px 12px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+    .p-info { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .p-av {
+      width: 34px; height: 34px; border-radius: 8px; background: var(--card-2);
+      display: flex; align-items: center; justify-content: center; font-size: 19px; flex-shrink: 0;
+    }
+    .p-name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .p-elo { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .clock-box {
+      background: var(--card); color: var(--muted); padding: 6px 11px; border-radius: 8px;
+      font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 66px; text-align: center;
+    }
+    .clock-box.active-turn { background: #f1f5f9; color: #0f172a; }
+
+    .board-wrap { width: 100%; max-width: min(100vw, 450px); aspect-ratio: 1 / 1; margin: 0 auto; position: relative; flex-shrink: 0; }
+    .board { width: 100%; height: 100%; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); position: relative; }
+    .sq { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .sq.light { background: var(--board-light); color: var(--board-dark); }
+    .sq.dark { background: var(--board-dark); color: var(--board-light); }
+    .sq.last-move.light, .sq.selected.light { background: #fde68a; }
+    .sq.last-move.dark, .sq.selected.dark { background: #a3c962; }
+    .sq.in-check { background: radial-gradient(circle, #ef4444 25%, #b91c1c 85%) !important; }
+    .coord-rank { position: absolute; top: 2px; left: 3px; font-size: 10px; font-weight: 800; line-height: 1; pointer-events: none; }
+    .coord-file { position: absolute; bottom: 2px; right: 3px; font-size: 10px; font-weight: 800; line-height: 1; pointer-events: none; }
+    .legal-dot { width: 30%; height: 30%; border-radius: 50%; background: rgba(0,0,0,0.2); pointer-events: none; z-index: 3; }
+    .legal-ring { position: absolute; inset: 6%; border-radius: 50%; border: 4px solid rgba(0,0,0,0.24); pointer-events: none; z-index: 3; }
+    .piece { width: 84%; height: 84%; display: flex; align-items: center; justify-content: center; z-index: 2; pointer-events: none; }
+    .piece svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.35)); }
+    .promo-btn svg { width: 38px; height: 38px; display: block; }
+    #hint-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; }
+
+    .game-toolbar {
+      height: 54px; background: var(--bg-dark); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr); flex-shrink: 0;
+    }
+    .tb-btn {
+      background: none; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .tb-btn:active { color: var(--text); background: rgba(255,255,255,0.04); }
+    .tb-ico { font-size: 18px; line-height: 1; }
+
+    /* Searching */
+    .searching-box { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; }
+    .pulse-ring {
+      width: 74px; height: 74px; border-radius: 50%; background: rgba(16,185,129,0.2); border: 3px solid var(--green);
+      display: flex; align-items: center; justify-content: center; font-size: 34px; animation: pulse 1.4s infinite;
+    }
+    @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.08); opacity: 0.75; } }
+
+    /* Modals & Plan Cards */
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; padding: 18px; z-index: 50; }
+    .modal-bg.visible { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 350px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px 18px; text-align: center; box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+    }
+    .modal-title { font-size: 20px; font-weight: 800; margin: 0 0 8px; }
+    .modal-sub { font-size: 13px; color: var(--muted); margin: 0 0 14px; line-height: 1.45; }
+    .modal-btns { display: flex; gap: 10px; }
+    .plan-card {
+      border: 2px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px;
+      display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left;
+      background: var(--bg-dark);
+    }
+    .plan-card.selected { border-color: var(--gold); background: rgba(245,158,11,0.12); }
+    .promo-row { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
+    .promo-btn { width: 58px; height: 58px; border-radius: 10px; border: 2px solid var(--border); background: var(--card-2); color: #fff; font-size: 34px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Top Bar -->
+    <div class="top-bar" id="top-bar">
+      <div class="top-left">
+        <button id="btn-back" class="icon-btn" type="button" style="display:none;">←</button>
+        <div id="home-top-left" class="home-top-left" style="display:none;">
+          <div class="av-square" id="home-av">👑</div>
+        </div>
+        <div class="top-title" id="top-title">♛ Արքայական Շախմատ</div>
+      </div>
+      <div class="top-right-icons">
+        <button id="btn-login-top" class="icon-btn" type="button" style="width:auto;padding:0 10px;font-size:14px;font-weight:700;display:none;">Մուտք</button>
+        <button id="btn-friends-top" class="icon-btn" type="button" style="display:none;">👥</button>
+        <button id="btn-settings" class="icon-btn" type="button" aria-label="Կարգավորումներ">⚙</button>
+      </div>
+    </div>
+
+    <!-- 0A. Original 2D Welcome Screen (Queen & Knight) -->
+    <div id="scr-welcome" class="screen welcome-screen">
+      <div class="welcome-stage">
+        <div class="hero-2d-card">
+          <svg width="160" height="125" viewBox="0 0 160 125" fill="none">
+            <!-- 2D Queen (Gold) -->
+            <g>
+              <circle cx="52" cy="18" r="4.5" fill="#fbbf24"/>
+              <circle cx="34" cy="24" r="4" fill="#fbbf24"/>
+              <circle cx="70" cy="24" r="4" fill="#fbbf24"/>
+              <path d="M34 29 L42 54 L52 24 L62 54 L70 29 L74 68 L30 68 Z" fill="#f59e0b" stroke="#fef3c7" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M32 68 L26 98 L78 98 L72 68 Z" fill="#d97706" stroke="#fef3c7" stroke-width="2" stroke-linejoin="round"/>
+              <rect x="22" y="98" width="60" height="10" rx="4" fill="#fbbf24"/>
+            </g>
+            <!-- 2D Knight (Emerald) -->
+            <g>
+              <path d="M92 98 L94 72 C94 58, 86 52, 82 48 C80 42, 86 30, 98 24 L104 16 L110 24 C124 26, 134 38, 134 56 C134 72, 126 84, 126 98 Z" fill="#10b981" stroke="#d1fae5" stroke-width="2.2" stroke-linejoin="round"/>
+              <circle cx="99" cy="36" r="3" fill="#0f172a"/>
+              <rect x="86" y="98" width="46" height="10" rx="4" fill="#34d399"/>
+            </g>
+          </svg>
+        </div>
+        <h1 class="welcome-headline">Խաղա։ Մտածիր։<br>Հաղթիր։</h1>
+        <p class="welcome-sub">Ստեղծիր քո հաշիվը՝ օնլայն մրցելու, բոտերին հաղթելու և մարզվելու համար</p>
+      </div>
+      <div class="welcome-actions">
+        <button id="btn-cont-google" class="c-btn-dark" type="button">
+          <span style="font-weight:900;color:#60a5fa;">G</span>
+          <span>Շարունակել Google-ով</span>
+        </button>
+        <div class="or-divider">ԿԱՄ</div>
+        <button id="btn-cont-email" class="c-btn-green" type="button">
+          <span>✉️</span>
+          <span>Շարունակել էլ. փոստով</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 0B. Email Step -->
+    <div id="scr-reg-email" class="screen welcome-screen">
+      <div class="welcome-stage" style="justify-content:flex-start;padding-top:24px;">
+        <div style="font-size:48px;margin-bottom:8px;">✉️</div>
+        <h2 style="font-size:24px;font-weight:800;margin:0 0 18px;">Ո՞րն է քո էլ. փոստը</h2>
+        <div style="width:100%;text-align:left;">
+          <input id="reg-email" class="c-input" type="email" placeholder="Էլ. փոստ (Email)" autocomplete="email" />
+          <div class="err-msg" id="err-email" style="margin-top:6px;"></div>
+        </div>
+      </div>
+      <button id="btn-email-next" class="c-btn-green" type="button">Շարունակել</button>
+    </div>
+
+    <!-- 1. Home Dashboard (0 friends initially!) -->
+    <div id="scr-home" class="screen">
+      <div class="panel" style="flex-direction:row;align-items:center;justify-content:space-between;background:linear-gradient(135deg,#19312b,#1f242c);">
+        <div>
+          <div style="font-size:15px;font-weight:800;" id="home-welcome-name">Բարև</div>
+          <div style="font-size:12px;color:var(--muted);" id="home-sub-txt">Պատրաստ ես խաղալու</div>
+        </div>
+      </div>
+
+      <div class="quick-cards">
+        <div class="q-card" id="hq-bots">
+          <div class="q-ico">🤖</div>
+          <div class="q-title">Բոտեր</div>
+          <div class="q-sub">Արամ 400</div>
+        </div>
+        <div class="q-card" id="hq-coach">
+          <div class="q-ico">🧔</div>
+          <div class="q-title">Մարզիչ</div>
+          <div class="q-sub">Ուսուցում</div>
+        </div>
+        <div class="q-card" id="hq-tourn">
+          <div class="q-ico">🏆</div>
+          <div class="q-title">Մրցաշար</div>
+          <div class="q-sub">Օնլայն</div>
+        </div>
+      </div>
+
+      <div class="sec-head"><span>Վարկանիշներ</span></div>
+      <div class="ratings-row">
+        <div class="rate-box"><div>⏱</div><div class="rate-val" id="rt-rapid">400</div><div class="rate-lbl">Արագ</div></div>
+        <div class="rate-box"><div>🔥</div><div class="rate-val" id="rt-blitz">400</div><div class="rate-lbl">Բլից</div></div>
+        <div class="rate-box"><div>⚡</div><div class="rate-val" id="rt-bullet">400</div><div class="rate-lbl">Բուլետ</div></div>
+      </div>
+
+      <div class="sec-head">
+        <span>Ընկերներ (<span id="home-fr-count">0</span>)</span>
+        <span class="sec-link" id="hq-all-friends">+ Ավելացնել ›</span>
+      </div>
+      <div id="home-friends-preview" style="display:flex;flex-direction:column;gap:8px;"></div>
+
+      <div class="sec-head"><span>Խաղերի պատմություն</span></div>
+      <div id="home-history-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+
+    <!-- 2. New Game Menu -->
+    <div id="scr-menu" class="screen">
+      <button id="btn-time-pill" class="time-pill" type="button">
+        <span style="display:flex;align-items:center;gap:8px;margin:0 auto;"><span>⏱</span><span id="lbl-tc-current">10 րոպե</span></span>
+        <span>▾</span>
+      </button>
+      <button id="btn-start-online" class="c-btn-green" type="button">ՍԿՍԵԼ ՕՆԼԱՅՆ ԽԱՂ</button>
+      <button id="go-tournaments" class="c-btn-dark menu-row-btn" type="button"><span>🏆</span><span>Մրցաշարեր</span></button>
+      <button id="go-friend" class="c-btn-dark menu-row-btn" type="button"><span>👥</span><span>Խաղալ ընկերոջ հետ</span></button>
+      <button id="go-bots" class="c-btn-dark menu-row-btn" type="button"><span>🤖</span><span>Խաղալ բոտերի դեմ</span></button>
+      <button id="go-coach" class="c-btn-dark menu-row-btn" type="button"><span>🧔</span><span>Խաղալ մարզչի հետ</span></button>
+      <button id="go-inperson" class="c-btn-dark menu-row-btn" type="button"><span>♟️</span><span>Խաղալ կողք կողքի</span></button>
+    </div>
+
+    <!-- 3. Time Control Picker -->
+    <div id="scr-time" class="screen">
+      <div class="tc-group-title">⚡ Բուլետ</div>
+      <div class="tc-grid">
+        <button class="tc-btn" data-sec="60" data-inc="0" data-lbl="1 րոպե" type="button">1 ր</button>
+        <button class="tc-btn" data-sec="60" data-inc="1" data-lbl="1 | 1" type="button">1 | 1</button>
+        <button class="tc-btn" data-sec="120" data-inc="1" data-lbl="2 | 1" type="button">2 | 1</button>
+      </div>
+      <div class="tc-group-title">🔥 Բլից</div>
+      <div class="tc-grid">
+        <button class="tc-btn" data-sec="180" data-inc="0" data-lbl="3 րոպե" type="button">3 ր</button>
+        <button class="tc-btn" data-sec="180" data-inc="2" data-lbl="3 | 2" type="button">3 | 2</button>
+        <button class="tc-btn" data-sec="300" data-inc="0" data-lbl="5 րոպե" type="button">5 ր</button>
+      </div>
+      <div class="tc-group-title">⏱ Արագ</div>
+      <div class="tc-grid">
+        <button class="tc-btn selected" data-sec="600" data-inc="0" data-lbl="10 րոպե" type="button">10 ր</button>
+        <button class="tc-btn" data-sec="600" data-inc="5" data-lbl="10 | 5" type="button">10 | 5</button>
+        <button class="tc-btn" data-sec="900" data-inc="10" data-lbl="15 | 10" type="button">15 | 10</button>
+      </div>
+      <div class="tc-group-title">♾️ Առանց ժամանակի</div>
+      <div class="tc-grid">
+        <button class="tc-btn" data-sec="0" data-inc="0" data-lbl="Առանց ժամանակի" type="button">Առանց ժամ.</button>
+      </div>
+    </div>
+
+    <!-- 4. Online Searching -->
+    <div id="scr-searching" class="screen">
+      <div class="searching-box">
+        <div class="pulse-ring">🌐</div>
+        <div style="font-size:20px;font-weight:800;" id="search-status">Որոնվում է հակառակորդ...</div>
+        <div id="search-sub" style="font-size:13px;color:var(--muted);">Միանում է օնլայն սերվերին</div>
+        <button id="btn-cancel-search" class="c-btn-dark" type="button" style="max-width:200px;">Չեղարկել</button>
+      </div>
+    </div>
+
+    <!-- 5. Tournaments -->
+    <div id="scr-tournaments" class="screen">
+      <div class="tab-bar">
+        <button class="tab-btn active" id="tab-t-live" type="button">Ակտիվ (Live)</button>
+        <button class="tab-btn" id="tab-t-lead" type="button">Առաջատարներ</button>
+      </div>
+      <div id="tourn-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+
+    <!-- 6. Play a Friend (Add by Nickname, Requests ✓/×, Invite) -->
+    <div id="scr-friend" class="screen">
+      <div class="panel">
+        <div class="field-lbl">Ուղարկել ընկերության հարցում (Նիկնեյմով)</div>
+        <div style="display:flex;gap:8px;">
+          <input id="add-friend-input" class="c-input" type="text" placeholder="Ընկերոջ նիկնեյմը" />
+          <button id="btn-add-friend" class="mini-green" type="button">👤+</button>
+        </div>
+        <div id="friend-status" style="font-size:12px;color:var(--muted);"></div>
+      </div>
+
+      <div id="friend-reqs-wrap" style="display:none;flex-direction:column;gap:8px;">
+        <div style="font-size:13px;font-weight:800;color:var(--gold);">Ընկերության հարցումներ (<span id="req-count">0</span>)</div>
+        <div id="friend-reqs-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+
+      <div style="font-size:13px;font-weight:800;color:var(--muted);margin-top:4px;">Իմ ընկերները (<span id="fr-count">0</span>)</div>
+      <div id="friends-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+
+    <!-- 6B. Friend Challenge Setup -->
+    <div id="scr-friend-setup" class="screen">
+      <div class="panel" style="gap:0;padding:4px 14px;">
+        <div class="setting-row" id="fs-time-row" style="cursor:pointer;">
+          <span class="setting-lbl" style="display:flex;align-items:center;gap:8px;"><span>⏱</span><span id="fs-time-lbl">10 րոպե</span></span>
+          <span style="color:var(--muted);font-weight:800;">›</span>
+        </div>
+        <div class="setting-row">
+          <span class="setting-lbl" style="display:flex;align-items:center;gap:8px;"><span>👤</span><span id="fs-opp-lbl">ընդդեմ Ընկեր</span></span>
+          <span style="color:var(--muted);font-weight:800;">›</span>
+        </div>
+        <div class="setting-row" id="fs-type-row" style="cursor:pointer;">
+          <span class="setting-lbl">Տեսակ</span>
+          <span style="font-weight:700;color:var(--text);" id="fs-type-lbl">Ստանդարտ ›</span>
+        </div>
+        <div class="setting-row">
+          <span class="setting-lbl">Վարկանիշային խաղ</span>
+          <div class="toggle on" id="tog-fs-rated"><div class="toggle-knob"></div></div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-lbl">Ես խաղում եմ</span>
+          <div class="side-row" id="fs-side-row" style="gap:6px;">
+            <div class="side-box" data-side="w" style="width:46px;height:40px;font-size:20px;">♔</div>
+            <div class="side-box selected" data-side="r" style="width:46px;height:40px;font-size:18px;">?</div>
+            <div class="side-box" data-side="b" style="width:46px;height:40px;font-size:20px;">♚</div>
+          </div>
+        </div>
+      </div>
+      <div style="flex:1;"></div>
+      <button id="btn-fs-play" class="c-btn-green" type="button">Խաղալ</button>
+    </div>
+
+    <!-- 6C. Game Type Picker -->
+    <div id="scr-type" class="screen">
+      <div class="panel type-opt" data-type="standard" style="cursor:pointer;border-color:var(--green);">
+        <div style="font-weight:800;font-size:16px;">♟️ Ստանդարտ</div>
+        <div style="font-size:12px;color:var(--muted);">Դասական շախմատի կանոններով։</div>
+      </div>
+      <div class="panel type-opt" data-type="chess960" style="cursor:pointer;">
+        <div style="font-weight:800;font-size:16px;">🎲 Շախմատ 960</div>
+        <div style="font-size:12px;color:var(--muted);">Առաջին շարքի խաղաքարերը դասավորվում են պատահական կարգով։</div>
+      </div>
+      <div class="panel type-opt" data-type="balanced" style="cursor:pointer;">
+        <div style="font-weight:800;font-size:16px;">⚖️ Հավասարակշռված (Odds)</div>
+        <div style="font-size:12px;color:var(--muted);">Ուժերի հավասարակշռված խաղ։</div>
+      </div>
+    </div>
+
+    <!-- 7. Play Bots -->
+    <div id="scr-bots" class="screen">
+      <div class="panel" style="flex-direction:row;align-items:center;gap:10px;">
+        <div class="li-av" id="sel-bot-av" style="width:46px;height:46px;font-size:26px;">🧑</div>
+        <div style="flex:1;min-width:0;">
+          <div class="li-title" id="sel-bot-name">Արամ (400)</div>
+          <div class="li-sub" id="sel-bot-quote">Հանգիստ պարտիա սկսնակների համար։</div>
+        </div>
+      </div>
+      <div id="bots-container" style="display:flex;flex-direction:column;gap:8px;flex:1;overflow-y:auto;"></div>
+      <div class="side-row" id="bot-side-row">
+        <div class="side-box selected" data-side="w">♔</div>
+        <div class="side-box" data-side="r">?</div>
+        <div class="side-box" data-side="b">♚</div>
+      </div>
+      <button id="btn-play-bot" class="c-btn-green" type="button">Խաղալ</button>
+    </div>
+
+    <!-- 8. Play Coach -->
+    <div id="scr-coach" class="screen">
+      <div class="panel" style="flex-direction:row;align-items:center;gap:12px;">
+        <div class="coach-av" style="width:48px;height:48px;font-size:28px;">🧔</div>
+        <div class="li-sub" style="color:var(--text);font-size:13px;line-height:1.4;">
+          Բարև։ Ես քո շախմատի մարզիչն եմ։ Խաղի ընթացքում կվերլուծեմ քայլերդ և կհուշեմ լավագույն տարբերակները։
+        </div>
+      </div>
+      <div class="panel" style="gap:8px;">
+        <div class="field-lbl">Մարզչի մակարդակը</div>
+        <div id="coach-levels" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+      <div class="side-row" id="coach-side-row">
+        <div class="side-box selected" data-side="w">♔</div>
+        <div class="side-box" data-side="r">?</div>
+        <div class="side-box" data-side="b">♚</div>
+      </div>
+      <button id="btn-play-coach" class="c-btn-green" type="button">Խաղալ մարզչի հետ</button>
+    </div>
+
+    <!-- 9. Play in Person -->
+    <div id="scr-inperson" class="screen">
+      <div class="panel">
+        <div class="setting-row"><span class="setting-lbl">Սպիտակներ</span><span style="font-weight:700;" id="ip-white-name">Player</span></div>
+        <div class="setting-row"><span class="setting-lbl">Սևեր</span><span style="font-weight:700;" id="ip-black-name">Մրցակից</span></div>
+        <div class="setting-row"><button id="btn-swap-ip" class="mini-dark" type="button" style="width:100%;">⇄ Փոխել կողմերը</button></div>
+        <div class="setting-row">
+          <span class="setting-lbl">Տախտակը պտտվում է քայլից հետո</span>
+          <div class="toggle" id="tog-rotate"><div class="toggle-knob"></div></div>
+        </div>
+      </div>
+      <button id="btn-play-ip" class="c-btn-green" type="button">Խաղալ</button>
+    </div>
+
+    <!-- 10. Settings / More (Paid Subscription with Expiration) -->
+    <div id="scr-settings" class="screen">
+      <div class="panel">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-size:15px;font-weight:800;">👤 Իմ Պրոֆիլը</span>
+        </div>
+        <div>
+          <label class="field-lbl">Էլ. փոստ</label>
+          <input id="set-email" class="c-input" type="email" disabled />
+        </div>
+        <div>
+          <label class="field-lbl" for="set-name">Անուն (Նիկնեյմ)</label>
+          <div style="display:flex;gap:8px;">
+            <input id="set-name" class="c-input" type="text" maxlength="20" />
+            <button id="btn-save-name" class="mini-green" type="button">Պահպանել</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="setting-row">
+          <span class="setting-lbl">Ցույց տալ հասանելի քայլերը</span>
+          <div class="toggle on" id="tog-moves"><div class="toggle-knob"></div></div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-lbl">Ձայնային էֆեկտներ</span>
+          <div class="toggle on" id="tog-sound"><div class="toggle-knob"></div></div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-lbl" id="lbl-stats-line">Հ՝ 0 | Ո՝ 0 | Պ՝ 0</span>
+          <button id="btn-reset-stats" class="mini-dark" type="button" style="color:#f87171;">Զրոյացնել</button>
+        </div>
+        <div class="setting-row">
+          <span class="setting-lbl">Հաշիվ</span>
+          <button id="btn-logout" class="mini-dark" type="button" style="color:#f87171;">Դուրս գալ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 11. Game Screen -->
+    <div id="scr-game" class="screen game-screen">
+      <div class="eval-wrap" id="eval-wrap">
+        <div class="eval-track"><div class="eval-white" id="eval-white"></div></div>
+        <div class="eval-score" id="eval-score">0.0</div>
+      </div>
+
+      <div class="coach-bar" id="coach-bar">
+        <div class="coach-av">🧔</div>
+        <div class="coach-bubble" id="coach-bubble">Պատրաստ ենք։ Կատարիր առաջին քայլը։</div>
+      </div>
+
+      <div class="moves-strip" id="moves-strip"></div>
+
+      <div class="player-bar">
+        <div class="p-info">
+          <div class="p-av" id="opp-av">🤖</div>
+          <div>
+            <div class="p-name" id="opp-name">Մրցակից</div>
+            <div class="p-elo" id="opp-elo">(400)</div>
+          </div>
+        </div>
+        <div class="clock-box" id="opp-clock">10:00</div>
+      </div>
+
+      <div class="board-wrap">
+        <div class="board" id="board"></div>
+        <svg id="hint-svg" viewBox="0 0 800 800">
+          <defs>
+            <marker id="arrow-head" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#10b981" />
+            </marker>
+          </defs>
+          <line id="hint-line" x1="0" y1="0" x2="0" y2="0" stroke="#10b981" stroke-width="14" stroke-linecap="round" marker-end="url(#arrow-head)" style="display:none;" />
+        </svg>
+      </div>
+
+      <div class="player-bar">
+        <div class="p-info">
+          <div class="p-av" id="me-av">♛</div>
+          <div>
+            <div class="p-name" id="me-name">Player</div>
+            <div class="p-elo" id="me-elo">(400)</div>
+          </div>
+        </div>
+        <div class="clock-box active-turn" id="me-clock">10:00</div>
+      </div>
+
+      <div class="game-toolbar">
+        <button class="tb-btn" id="tb-options" type="button"><span class="tb-ico">☰</span><span>Ընտրանք</span></button>
+        <button class="tb-btn" id="tb-resign" type="button"><span class="tb-ico">🏳</span><span>Հանձնվել</span></button>
+        <button class="tb-btn" id="tb-hint" type="button"><span class="tb-ico">💡</span><span>Հուշում</span></button>
+        <button class="tb-btn" id="tb-undo" type="button"><span class="tb-ico">↩</span><span>Հետ</span></button>
+      </div>
+    </div>
+
+    <!-- Sticky Play Button + Bottom Nav Bar -->
+    <div class="sticky-play-wrap" id="sticky-play-wrap">
+      <button id="btn-sticky-play" class="c-btn-green" type="button">Խաղալ</button>
+    </div>
+    <nav class="bottom-nav" id="bottom-nav">
+      <button class="nav-item active" data-nav="home" type="button"><span class="nav-ico">🏠</span><span>Գլխավոր</span></button>
+      <button class="nav-item" data-nav="menu" type="button"><span class="nav-ico">♟</span><span>Խաղալ</span></button>
+      <button class="nav-item" data-nav="friend" type="button"><span class="nav-ico">👥</span><span>Ընկերներ</span></button>
+      <button class="nav-item" data-nav="tournaments" type="button"><span class="nav-ico">🏆</span><span>Մրցաշար</span></button>
+      <button class="nav-item" data-nav="settings" type="button"><span class="nav-ico">☰</span><span>Ավելին</span></button>
+    </nav>
+    <!-- Google Account Picker Modal -->
+    <div class="modal-bg" id="modal-google">
+      <div class="modal-card" style="text-align:left;">
+        <div style="text-align:center;font-size:30px;margin-bottom:4px;">♛</div>
+        <h2 class="modal-title" style="text-align:center;">Ընտրեք հաշիվ</h2>
+        <p class="modal-sub" style="text-align:center;margin-bottom:10px;">Սեղմեք էլ. փոստի վրա կամ գրեք նորը</p>
+        <div id="g-saved-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;"></div>
+        <input id="g-email-input" class="c-input" type="email" placeholder="example@gmail.com" style="margin-bottom:8px;" />
+        <div class="err-msg" id="g-err" style="margin-bottom:8px;"></div>
+        <div class="modal-btns">
+          <button id="g-cancel" class="c-btn-dark" type="button">Փակել</button>
+          <button id="g-next" class="c-btn-green" type="button" style="font-size:14px;padding:12px;">Շարունակել</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Nickname Modal (when email has no account yet) -->
+    <div class="modal-bg" id="modal-nickname">
+      <div class="modal-card" style="text-align:left;">
+        <div style="text-align:center;font-size:32px;margin-bottom:4px;">👤</div>
+        <h2 class="modal-title" style="text-align:center;">Գրեք Ձեր նիկնեյմը</h2>
+        <p class="modal-sub" style="text-align:center;margin-bottom:10px;" id="nick-email-lbl">Այս էլ. փոստով դեռ հաշիվ չկա։ Ընտրեք անուն։</p>
+        <input id="nick-input" class="c-input" type="text" maxlength="20" placeholder="Նիկնեյմ (օրինակ՝ Armen2026)" style="margin-bottom:6px;" />
+        <div class="err-msg" id="nick-err" style="margin-bottom:8px;"></div>
+        <div class="modal-btns">
+          <button id="nick-cancel" class="c-btn-dark" type="button">Չեղարկել</button>
+          <button id="nick-save" class="c-btn-green" type="button" style="font-size:14px;padding:12px;">ՍԿՍԵԼ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Incoming Friend Request Modal (✓ / ×) -->
+    <div class="modal-bg" id="modal-freq">
+      <div class="modal-card">
+        <div style="font-size:38px;margin-bottom:6px;">👤+</div>
+        <h2 class="modal-title">Ընկերության հարցում</h2>
+        <p class="modal-sub" id="freq-modal-msg">Օգտատերը ցանկանում է ավելացնել քեզ ընկերների ցանկում։</p>
+        <div class="modal-btns">
+          <button id="freq-decline" class="c-btn-dark" type="button" style="color:#f87171;font-size:18px;">✕ Մերժել</button>
+          <button id="freq-accept" class="c-btn-green" type="button" style="font-size:18px;padding:12px;">✓ Հաստատել</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Promotion Modal -->
+    <div class="modal-bg" id="modal-promo">
+      <div class="modal-card">
+        <h2 class="modal-title">Ընտրեք քարը</h2>
+        <div class="promo-row" id="promo-row"></div>
+      </div>
+    </div>
+
+    <!-- Confirm Modal -->
+    <div class="modal-bg" id="modal-confirm">
+      <div class="modal-card">
+        <h2 class="modal-title">Վստա՞հ եք</h2>
+        <p class="modal-sub">Ընթացիկ խաղը կավարտվի։</p>
+        <div class="modal-btns">
+          <button id="cf-no" class="c-btn-dark" type="button">Ոչ</button>
+          <button id="cf-yes" class="c-btn-green" type="button" style="font-size:15px;padding:12px;">Այո</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result Modal -->
+    <div class="modal-bg" id="modal-result">
+      <div class="modal-card">
+        <div style="font-size:42px;margin-bottom:4px;">🏆</div>
+        <h2 class="modal-title" id="res-title">Հաղթանակ</h2>
+        <p class="modal-sub" id="res-msg">Շախ և մատ</p>
+        <div class="modal-btns">
+          <button id="res-menu" class="c-btn-dark" type="button">Գլխավոր</button>
+          <button id="res-next" class="c-btn-green" type="button" style="font-size:15px;padding:12px;">Նոր խաղ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const SERVER_URL = 'https://chess-server-8zlu.onrender.com';
+      const STORE_KEY = 'chess_royal_v3';
+      const GLYPHS = {
+        wK: '♔', wQ: '♕', wR: '♖', wB: '♗', wN: '♘', wP: '♙',
+        bK: '♚', bQ: '♛', bR: '♜', bB: '♝', bN: '♞', bP: '♟'
+      };
+
+      function getPieceSvg(p) {
+        if (!p) return '';
+        const isW = p[0] === 'w';
+        const t = p[1];
+        const fill = isW ? '#ffffff' : '#181b22';
+        const stroke = isW ? '#181b22' : '#090b0f';
+        const detail = isW ? '#181b22' : '#d8dee9';
+        const base = isW ? '#f1f5f9' : '#252a34';
+
+        if (t === 'P') {
+          return `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg">
+            <path d="M22.5,9 C19.5,9 17.2,11.3 17.2,14.3 C17.2,16.1 18.1,17.7 19.5,18.6 C16.9,20.2 15.2,23.2 15.2,26.6 C15.2,28.8 16.2,30.7 17.6,32 L12.5,35.5 L12.5,38.5 L32.5,38.5 L32.5,35.5 L27.4,32 C28.8,30.7 29.8,28.8 29.8,26.6 C29.8,23.2 28.1,20.2 25.5,18.6 C26.9,17.7 27.8,16.1 27.8,14.3 C27.8,11.3 25.5,9 22.5,9 Z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M12.5,35.5 L32.5,35.5" stroke="${detail}" stroke-width="1.3" stroke-linecap="round"/>
+          </svg>`;
+        }
+        if (t === 'R') {
+          return `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg">
+            <path d="M11,39 L34,39 L34,36 L11,36 Z M12.5,36 L14,32 L31,32 L32.5,36 Z M15,32 L15,17 L30,17 L30,32 Z M15,17 L12,14 L12,9 L16,9 L16,12 L20,12 L20,9 L25,9 L25,12 L29,12 L29,9 L33,9 L33,14 L30,17 Z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M14,32 L31,32 M15,17 L30,17 M12.5,14 L32.5,14" stroke="${detail}" stroke-width="1.3" stroke-linecap="round"/>
+          </svg>`;
+        }
+        if (t === 'N') {
+          return `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg">
+            <path d="M22,10 C32.5,11 38.5,18 38,39 L15,39 C15,30 25,32.5 23,18 C21.5,20 19,22 15.5,25.5 C14.5,26.5 11.5,26 10.5,25 C9.5,24 10,21.5 11.5,19.5 C13,17.5 16,14.5 18.5,12.5 L18.5,8.5 L21.5,10.5 Z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
+            <circle cx="15.5" cy="17.5" r="1.3" fill="${detail}"/>
+            <path d="M13,39 L38,39 L38,36 L15,36" fill="${base}" stroke="${detail}" stroke-width="1.2" stroke-linejoin="round"/>
+          </svg>`;
+        }
+        if (t === 'B') {
+          return `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg">
+            <path d="M22.5,6 C21.1,6 20,7.1 20,8.5 C20,9.5 20.6,10.3 21.4,10.7 C16.8,13.5 14,18.2 14,23.2 C14,26.5 15.6,29.3 17.8,31 L11,36 L11,39 L34,39 L34,36 L27.2,31 C29.4,29.3 31,26.5 31,23.2 C31,18.2 28.2,13.5 23.6,10.7 C24.4,10.3 25,9.5 25,8.5 C25,7.1 23.9,6 22.5,6 Z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M17.5,24 L27.5,24 M22.5,19 L22.5,29 M16,32 L29,32 M11,36 L34,36" stroke="${detail}" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>`;
+        }
+        if (t === 'Q') {
+          return `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="8" cy="14" r="2.1" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>
+            <circle cx="15" cy="10" r="2.1" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>
+            <circle cx="22.5" cy="8.5" r="2.1" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>
+            <circle cx="30" cy="10" r="2.1" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>
+            <circle cx="37" cy="14" r="2.1" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>
+            <path d="M9,16.5 L14,28 L16,12.5 L21,27 L22.5,11 L24,27 L29,12.5 L31,28 L36,16.5 L33,33 L33,38.5 L12,38.5 L12,33 Z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M12,33 L33,33 M12,36 L33,36" stroke="${detail}" stroke-width="1.3" stroke-linecap="round"/>
+          </svg>`;
+        }
+        if (t === 'K') {
+          return `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg">
+            <path d="M22.5,6 L22.5,13 M19.5,9 L25.5,9" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M22.5,6 L22.5,13 M19.5,9 L25.5,9" stroke="${isW ? '#ffffff' : '#d8dee9'}" stroke-width="1.1" stroke-linecap="round"/>
+            <path d="M22.5,14 C22.5,14 18,12.5 14,14.5 C9.5,16.8 9,23 12.5,27 C14,28.8 15,31 15,33 L30,33 C30,31 31,28.8 32.5,27 C36,23 35.5,16.8 31,14.5 C27,12.5 22.5,14 22.5,14 Z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
+            <rect x="13" y="33" width="19" height="5.5" rx="1.5" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
+            <path d="M22.5,14.5 L22.5,29 M14,35.8 L31,35.8" stroke="${detail}" stroke-width="1.3" stroke-linecap="round"/>
+          </svg>`;
+        }
+        return '';
+      }
+      const VALS = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 20000 };
+
+      const BOTS = [
+        { tier: 'Սկսնակ', list: [
+          { name: 'Արամ', elo: 400, av: '🧑', depth: 0, quote: 'Հանգիստ պարտիա սկսնակների համար։' },
+          { name: 'Մհեր', elo: 250, av: '👨', depth: 0, quote: 'Ես նոր եմ սովորում շախմատ։' },
+          { name: 'Լիլիթ', elo: 550, av: '👩', depth: 1, quote: 'Պաշտպանիր քո զինվորներին։' },
+          { name: 'Դավիթ', elo: 700, av: '🧔', depth: 1, quote: 'Ուշադիր եղիր կենտրոնին։' }
+        ]},
+        { tier: 'Միջին', list: [
+          { name: 'Տիգրան', elo: 1200, av: '🕵️', depth: 2, quote: 'Իմ թագուհին սիրում է հարձակվել։' },
+          { name: 'Անահիտ', elo: 1450, av: '👩‍🎨', depth: 2, quote: 'Գեղեցիկ կոմբինացիա փնտրիր։' },
+          { name: 'Ռոբոտ-7', elo: 1650, av: '🤖', depth: 2, quote: 'Հաշվարկում եմ տարբերակները։' },
+          { name: 'Գոռ', elo: 1850, av: '🎩', depth: 2, quote: 'Լավ տակտիկան հաղթում է խաղը։' }
+        ]},
+        { tier: 'Վարպետ', list: [
+          { name: 'Վահան', elo: 2100, av: '👑', depth: 3, quote: 'Ամեն սխալը վճռորոշ է։' },
+          { name: 'Սևակ', elo: 2400, av: '🧠', depth: 3, quote: 'Խորը ռազմավարություն։' },
+          { name: 'Լևոն', elo: 2700, av: '⚡', depth: 3, quote: 'Փորձիր հաղթել վերջնախաղում։' },
+          { name: 'Արքա', elo: 3100, av: '🦁', depth: 3, quote: 'Ուժեղագույն մակարդակ։' }
+        ]}
+      ];
+
+      const COACH_LEVELS = [
+        { name: 'Նորեկ', elo: 100, depth: 0 },
+        { name: 'Սկսնակ', elo: 400, depth: 1 },
+        { name: 'Միջին', elo: 1200, depth: 2 },
+        { name: 'Վարպետ', elo: 2400, depth: 3 }
+      ];
+
+      const TOURNAMENTS = [
+        { title: 'Արագ 10+0 Արենա', players: 'Բաց ընդունելություն', round: 'Ակտիվ է', sec: 600, inc: 0 },
+        { title: 'Բլից 5+0 Գավաթ', players: 'Բաց ընդունելություն', round: 'Ակտիվ է', sec: 300, inc: 0 },
+        { title: 'Բլից 3+2 Օփեն', players: 'Բաց ընդունելություն', round: 'Շուտով', sec: 180, inc: 2 },
+        { title: 'Բուլետ 1+0 Սպրինտ', players: 'Բաց ընդունելություն', round: 'Ակտիվ է', sec: 60, inc: 0 }
+      ];
+
+      let save = {
+        showMoves: true,
+        sound: true,
+        rotateBoard: false,
+        stats: { won: 0, draw: 0, lost: 0 },
+        rating: 400,
+        friends: [],
+        friendRequests: [],
+        historyLog: [],
+        user: null,
+        accounts: {}
+      };
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (raw) save = { ...save, ...JSON.parse(raw) };
+      } catch (e) {}
+      function persist() {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(save)); } catch (e) {}
+      }
+
+      function isSubActive(u) {
+        return !!(u && u.subExpiresAt && Date.now() < u.subExpiresAt);
+      }
+
+      let tempEmail = '';
+      let chosenPlan = { plan: 'month', days: 30, price: '$7.123' };
+
+      // Audio (Chess.com-style realistic wooden & acoustic Web Audio synthesis)
+      let audioCtx = null;
+      let noiseBuf = null;
+      function getAudioCtx() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        if (audioCtx && !noiseBuf) {
+          const len = Math.floor(audioCtx.sampleRate * 0.08);
+          noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+          const data = noiseBuf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.22));
+          }
+        }
+        return audioCtx;
+      }
+      document.addEventListener('pointerdown', () => { if (save.sound) getAudioCtx(); }, { passive: true });
+
+      function woodTap(ctx, when, clickFreq, bodyStart, bodyEnd, vol) {
+        if (noiseBuf) {
+          const src = ctx.createBufferSource();
+          src.buffer = noiseBuf;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(clickFreq, when);
+          filter.Q.setValueAtTime(2.2, when);
+          const ng = ctx.createGain();
+          ng.gain.setValueAtTime(vol * 0.9, when);
+          ng.gain.exponentialRampToValueAtTime(0.001, when + 0.035);
+          src.connect(filter);
+          filter.connect(ng);
+          ng.connect(ctx.destination);
+          src.start(when);
+          src.stop(when + 0.045);
+        }
+        const osc = ctx.createOscillator();
+        const bg = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(bodyStart, when);
+        osc.frequency.exponentialRampToValueAtTime(bodyEnd, when + 0.055);
+        bg.gain.setValueAtTime(vol, when);
+        bg.gain.exponentialRampToValueAtTime(0.001, when + 0.065);
+        osc.connect(bg);
+        bg.connect(ctx.destination);
+        osc.start(when);
+        osc.stop(when + 0.075);
+      }
+
+      function softChime(ctx, when, freq, dur, vol) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, when);
+        gain.gain.setValueAtTime(0.001, when);
+        gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.001, when + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(when);
+        osc.stop(when + dur + 0.015);
+      }
+
+      function playSound(type) {
+        if (!save.sound) return;
+        try {
+          const ctx = getAudioCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          if (type === 'move') {
+            woodTap(ctx, now, 980, 185, 72, 0.34);
+          } else if (type === 'cap') {
+            woodTap(ctx, now, 1450, 260, 62, 0.48);
+            woodTap(ctx, now + 0.014, 720, 140, 55, 0.25);
+          } else if (type === 'castle') {
+            woodTap(ctx, now, 920, 175, 70, 0.30);
+            woodTap(ctx, now + 0.105, 1080, 195, 76, 0.34);
+          } else if (type === 'check') {
+            woodTap(ctx, now, 1250, 220, 80, 0.36);
+            softChime(ctx, now + 0.01, 740, 0.14, 0.14);
+            softChime(ctx, now + 0.06, 987.77, 0.18, 0.12);
+          } else if (type === 'start') {
+            softChime(ctx, now, 523.25, 0.14, 0.13);
+            softChime(ctx, now + 0.09, 659.25, 0.22, 0.15);
+          } else if (type === 'win') {
+            softChime(ctx, now, 523.25, 0.18, 0.15);
+            softChime(ctx, now + 0.09, 659.25, 0.18, 0.15);
+            softChime(ctx, now + 0.18, 783.99, 0.28, 0.17);
+            softChime(ctx, now + 0.27, 1046.5, 0.38, 0.14);
+          } else if (type === 'lose') {
+            softChime(ctx, now, 392.0, 0.18, 0.14);
+            softChime(ctx, now + 0.14, 311.13, 0.32, 0.13);
+          } else if (type === 'draw') {
+            softChime(ctx, now, 440.0, 0.16, 0.12);
+            softChime(ctx, now + 0.15, 440.0, 0.22, 0.10);
+          } else if (type === 'notify') {
+            softChime(ctx, now, 783.99, 0.12, 0.12);
+          }
+        } catch (e) {}
+      }
+
+      // Navigation
+      const screens = {
+        welcome: document.getElementById('scr-welcome'),
+        regEmail: document.getElementById('scr-reg-email'),
+        home: document.getElementById('scr-home'),
+        menu: document.getElementById('scr-menu'),
+        time: document.getElementById('scr-time'),
+        searching: document.getElementById('scr-searching'),
+        tournaments: document.getElementById('scr-tournaments'),
+        friend: document.getElementById('scr-friend'),
+        friendSetup: document.getElementById('scr-friend-setup'),
+        gameType: document.getElementById('scr-type'),
+        bots: document.getElementById('scr-bots'),
+        coach: document.getElementById('scr-coach'),
+        inperson: document.getElementById('scr-inperson'),
+        settings: document.getElementById('scr-settings'),
+        game: document.getElementById('scr-game')
+      };
+      const btnBack = document.getElementById('btn-back');
+      const btnSettings = document.getElementById('btn-settings');
+      const topTitle = document.getElementById('top-title');
+      const homeTopLeft = document.getElementById('home-top-left');
+      const btnLoginTop = document.getElementById('btn-login-top');
+      const btnFriendsTop = document.getElementById('btn-friends-top');
+      const stickyPlayWrap = document.getElementById('sticky-play-wrap');
+      const bottomNav = document.getElementById('bottom-nav');
+
+      let currentScreen = 'welcome';
+      let prevScreen = 'home';
+
+      function fmtDate(ts) {
+        const d = new Date(ts);
+        return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+      }
+
+      function updateUserUI() {
+        if (save.user && save.user.name) {
+          document.getElementById('home-welcome-name').textContent = `Բարև, ${save.user.name}`;
+          document.getElementById('home-sub-txt').textContent = 'Պատրաստ ես խաղալու';
+          document.getElementById('rt-rapid').textContent = String(save.rating);
+          document.getElementById('rt-blitz').textContent = String(Math.max(100, save.rating - 25));
+          document.getElementById('rt-bullet').textContent = String(Math.max(100, save.rating - 40));
+          document.getElementById('set-email').value = save.user.email || '';
+          document.getElementById('set-name').value = save.user.name || '';
+        }
+      }
+
+      function renderHomeLists() {
+        const frList = save.friends || [];
+        document.getElementById('home-fr-count').textContent = String(frList.length);
+        const fp = document.getElementById('home-friends-preview');
+        fp.innerHTML = '';
+        if (!frList.length) {
+          fp.innerHTML = '<div class="li-sub" style="padding:4px 2px;">Դուք դեռ ընկերներ չունեք։ Սեղմեք «+ Ավելացնել»։</div>';
+        } else {
+          frList.slice(0, 3).forEach(fr => {
+            const row = document.createElement('div');
+            row.className = 'list-item';
+            row.innerHTML = `<div class="li-left"><div class="li-av">👤</div><div><div class="li-title">${fr.name}</div><div class="li-sub">Ընկեր</div></div></div><button class="mini-green" type="button">Հրավիրել</button>`;
+            row.onclick = () => { renderFriends(); showScreen('friend'); };
+            fp.appendChild(row);
+          });
+        }
+
+        const hl = document.getElementById('home-history-list');
+        hl.innerHTML = '';
+        if (!save.historyLog || !save.historyLog.length) {
+          hl.innerHTML = '<div class="li-sub" style="padding:4px 2px;">Դեռ ավարտված խաղեր չկան։ Սեղմիր «Խաղալ» կոճակը։</div>';
+        } else {
+          save.historyLog.slice(0, 5).forEach(item => {
+            const isFr = (save.friends || []).some(f => f.name.toLowerCase() === item.opp.toLowerCase());
+            const isBot = !item.isOnline || BOTS.some(t => t.list.some(b => b.name === item.opp)) || item.opp.includes('Մարզիչ') || item.opp === 'Բոտ';
+            const row = document.createElement('div');
+            row.className = 'list-item';
+            row.innerHTML = `<div class="li-left"><div class="li-av">${item.av}</div><div><div class="li-title">${item.opp}</div><div class="li-sub">${item.res}</div></div></div><div style="display:flex;align-items:center;gap:6px;"><span style="font-weight:800;color:${item.win ? '#10b981' : '#f87171'};">${item.win ? '+' : '-'}</span>${(!isBot && !isFr) ? '<button class="mini-green btn-add-fr-inline" type="button" title="Ուղարկել ընկերության հարցում">👤+</button>' : ''}</div>`;
+            const addBtn = row.querySelector('.btn-add-fr-inline');
+            if (addBtn) {
+              addBtn.onclick = (e) => {
+                e.stopPropagation();
+                sendFriendRequest(item.opp);
+                addBtn.textContent = '⏳';
+                addBtn.disabled = true;
+              };
+            }
+            hl.appendChild(row);
+          });
+        }
+      }
+
+      function showScreen(name) {
+        if (name === 'settings' && currentScreen !== 'settings') prevScreen = currentScreen;
+        currentScreen = name;
+        Object.entries(screens).forEach(([k, el]) => el.classList.toggle('active', k === name));
+
+        const isAuth = (name === 'welcome' || name === 'regEmail');
+        const isHome = (name === 'home');
+        const navScreens = ['home', 'menu', 'friend', 'tournaments', 'settings'];
+        const showNav = navScreens.includes(name);
+
+        btnBack.style.display = (isHome || name === 'welcome') ? 'none' : 'flex';
+        homeTopLeft.style.display = isHome ? 'flex' : 'none';
+        topTitle.style.display = isHome ? 'none' : 'flex';
+        btnLoginTop.style.display = (name === 'welcome') ? 'flex' : 'none';
+        btnFriendsTop.style.display = isHome ? 'flex' : 'none';
+        btnSettings.style.display = isAuth ? 'none' : 'flex';
+
+        bottomNav.classList.toggle('visible', showNav);
+        stickyPlayWrap.classList.toggle('visible', isHome);
+
+        document.querySelectorAll('.nav-item').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.nav === name);
+        });
+
+        const titles = {
+          welcome: '♛ Արքայական Շախմատ',
+          regEmail: '',
+          home: '♛ Արքայական Շախմատ',
+          menu: '♟ Նոր խաղ',
+          time: '⏱ Ժամանակ',
+          searching: '🌐 Որոնում',
+          tournaments: '🏆 Մրցաշարեր',
+          friend: '👥 Ընկերներ',
+          friendSetup: '👥 Խաղալ ընկերոջ հետ',
+          gameType: '♟️ Խաղի տեսակ',
+          bots: '🤖 Բոտեր',
+          coach: '🧔 Մարզիչ',
+          inperson: '♟️ Կողք կողքի',
+          settings: '⚙ Կարգավորումներ',
+          game: gameHeaderTitle()
+        };
+        topTitle.textContent = titles[name] || '';
+        updateUserUI();
+        if (isHome) renderHomeLists();
+        if (name === 'game') renderBoard();
+      }
+
+      // Chess Engine
+      let selectedTC = { sec: 600, inc: 0, lbl: '10 րոպե' };
+      let selectedBot = BOTS[0].list[0];
+      let selectedCoach = COACH_LEVELS[1];
+      let botSide = 'w', coachSide = 'w', friendSide = 'r', ipWhiteIsUser = true, invitedFriend = '', selectedGameType = 'standard', timeReturnScreen = 'menu';
+
+      let board = [], turn = 'w', castling = {}, enPassant = null, lastMove = null;
+      let selected = null, legalSel = [], history = [], sanHistory = [], gameOver = false, flipped = false;
+      let gameMode = 'bot', humanColor = 'w', aiDepth = 1, botThinkTimer = null;
+      function getBotThinkMs() {
+        const botClock = turn === 'w' ? whiteTime : blackTime;
+        if (selectedTC.sec > 0 && botClock < 25) return 650 + Math.floor(Math.random() * 750);
+        if (sanHistory.length < 6) return 1000 + Math.floor(Math.random() * 900);
+        const opp = turn === 'w' ? 'b' : 'w';
+        const kp = findKing(board, turn);
+        const inChk = kp ? isSquareAttacked(board, kp[0], kp[1], opp) : false;
+        const moves = generateLegalMoves(board, turn, castling, enPassant);
+        const hasCaps = moves.some(m => m.cap);
+        if (inChk || (hasCaps && moves.length > 26) || aiDepth >= 2) {
+          return 2100 + Math.floor(Math.random() * 2100);
+        }
+        return 1400 + Math.floor(Math.random() * 1400);
+      }
+      function scheduleBotMove() {
+        if (botThinkTimer) { clearTimeout(botThinkTimer); botThinkTimer = null; }
+        const eloEl = document.getElementById('opp-elo');
+        if (eloEl && (gameMode === 'bot' || gameMode === 'coach')) {
+          eloEl.textContent = `(${currentOpp.elo}) · Մտածում է...`;
+        }
+        const delay = getBotThinkMs();
+        botThinkTimer = setTimeout(() => {
+          botThinkTimer = null;
+          if (gameOver || (gameMode !== 'bot' && gameMode !== 'coach') || turn === humanColor) return;
+          const bm = bestMoveFor(turn, aiDepth);
+          if (bm) executeMove(bm);
+        }, delay);
+      }
+      let hintMove = null, currentOpp = { name: 'Բոտ', elo: 400, av: '🤖' };
+      let whiteTime = 600, blackTime = 600, clockIv = null;
+      let socket = null, currentRoomId = '', onlineReady = false;
+
+      function gameHeaderTitle() {
+        if (gameMode === 'online') return '🌐 Օնլայն խաղ';
+        if (gameMode === 'coach') return '🧔 Մարզիչ';
+        if (gameMode === 'pvp') return '♟️ Կողք կողքի';
+        return '🤖 ' + currentOpp.name;
+      }
+
+      function inB(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
+      function cloneBoard(b) { return b.map(r => r.slice()); }
+
+      function initStandard() {
+        board = Array.from({ length: 8 }, () => Array(8).fill(null));
+        let back = ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'];
+        if (selectedGameType === 'chess960') back = back.slice().sort(() => Math.random() - 0.5);
+        for (let c = 0; c < 8; c++) {
+          board[0][c] = 'b' + back[c];
+          board[1][c] = 'bP';
+          board[6][c] = 'wP';
+          board[7][c] = 'w' + back[c];
+        }
+        if (selectedGameType === 'balanced') board[0][1] = null;
+        turn = 'w';
+        castling = { wK: true, wQ: true, bK: true, bQ: true };
+        enPassant = null; lastMove = null; selected = null; legalSel = [];
+        history = []; sanHistory = []; gameOver = false; hintMove = null;
+      }
+
+      function findKing(b, color) {
+        const k = color + 'K';
+        for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (b[r][c] === k) return [r, c];
+        return null;
+      }
+
+      function isSquareAttacked(b, r, c, byColor) {
+        const pDir = byColor === 'w' ? 1 : -1;
+        for (const dc of [-1, 1]) {
+          const pr = r + pDir, pc = c + dc;
+          if (inB(pr, pc) && b[pr][pc] === byColor + 'P') return true;
+        }
+        for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+          const nr = r + dr, nc = c + dc;
+          if (inB(nr, nc) && b[nr][nc] === byColor + 'N') return true;
+        }
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          const kr = r + dr, kc = c + dc;
+          if (inB(kr, kc) && b[kr][kc] === byColor + 'K') return true;
+        }
+        for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+          let nr = r + dr, nc = c + dc;
+          while (inB(nr, nc)) {
+            const p = b[nr][nc];
+            if (p) { if (p[0] === byColor && (p[1] === 'R' || p[1] === 'Q')) return true; break; }
+            nr += dr; nc += dc;
+          }
+        }
+        for (const [dr, dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]) {
+          let nr = r + dr, nc = c + dc;
+          while (inB(nr, nc)) {
+            const p = b[nr][nc];
+            if (p) { if (p[0] === byColor && (p[1] === 'B' || p[1] === 'Q')) return true; break; }
+            nr += dr; nc += dc;
+          }
+        }
+        return false;
+      }
+
+      function applyRawMove(b, m, cState) {
+        const nb = cloneBoard(b);
+        const piece = nb[m.fr][m.fc];
+        const color = piece[0], type = piece[1];
+        const nc = { ...cState };
+        let nextEp = null;
+
+        if (m.ep) nb[m.fr][m.tc] = null;
+        nb[m.tr][m.tc] = m.promo ? (color + m.promo) : piece;
+        nb[m.fr][m.fc] = null;
+
+        if (m.castle === 'K') { nb[m.fr][5] = nb[m.fr][7]; nb[m.fr][7] = null; }
+        else if (m.castle === 'Q') { nb[m.fr][3] = nb[m.fr][0]; nb[m.fr][0] = null; }
+
+        if (type === 'P' && Math.abs(m.tr - m.fr) === 2) nextEp = { r: (m.fr + m.tr) / 2, c: m.fc };
+        if (type === 'K') { nc[color + 'K'] = false; nc[color + 'Q'] = false; }
+        if (type === 'R') {
+          if (m.fr === 7 && m.fc === 0) nc.wQ = false;
+          if (m.fr === 7 && m.fc === 7) nc.wK = false;
+          if (m.fr === 0 && m.fc === 0) nc.bQ = false;
+          if (m.fr === 0 && m.fc === 7) nc.bK = false;
+        }
+        if (m.tr === 0 && m.tc === 0) nc.bQ = false;
+        if (m.tr === 0 && m.tc === 7) nc.bK = false;
+        if (m.tr === 7 && m.tc === 0) nc.wQ = false;
+        if (m.tr === 7 && m.tc === 7) nc.wK = false;
+
+        return { nb, nc, nextEp };
+      }
+
+      function generateLegalMoves(b, color, cState, ep) {
+        const moves = [];
+        const opp = color === 'w' ? 'b' : 'w';
+        const pushMove = (fr, fc, tr, tc, extra = {}) => {
+          const { nb } = applyRawMove(b, { fr, fc, tr, tc, ...extra }, cState);
+          const kp = findKing(nb, color);
+          if (kp && !isSquareAttacked(nb, kp[0], kp[1], opp)) moves.push({ fr, fc, tr, tc, ...extra });
+        };
+
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = b[r][c];
+            if (!p || p[0] !== color) continue;
+            const t = p[1];
+            if (t === 'P') {
+              const dir = color === 'w' ? -1 : 1;
+              const startR = color === 'w' ? 6 : 1;
+              const promoR = color === 'w' ? 0 : 7;
+              if (inB(r + dir, c) && !b[r + dir][c]) {
+                if (r + dir === promoR) ['Q', 'R', 'B', 'N'].forEach(pr => pushMove(r, c, r + dir, c, { promo: pr }));
+                else {
+                  pushMove(r, c, r + dir, c);
+                  if (r === startR && !b[r + 2 * dir][c]) pushMove(r, c, r + 2 * dir, c);
+                }
+              }
+              for (const dc of [-1, 1]) {
+                const nr = r + dir, nc = c + dc;
+                if (!inB(nr, nc)) continue;
+                if (b[nr][nc] && b[nr][nc][0] === opp) {
+                  if (nr === promoR) ['Q', 'R', 'B', 'N'].forEach(pr => pushMove(r, c, nr, nc, { promo: pr, cap: true }));
+                  else pushMove(r, c, nr, nc, { cap: true });
+                } else if (ep && ep.r === nr && ep.c === nc) {
+                  pushMove(r, c, nr, nc, { ep: true, cap: true });
+                }
+              }
+            } else if (t === 'N') {
+              for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+                const nr = r + dr, nc = c + dc;
+                if (inB(nr, nc) && (!b[nr][nc] || b[nr][nc][0] === opp)) pushMove(r, c, nr, nc, { cap: !!b[nr][nc] });
+              }
+            } else if (t === 'B' || t === 'R' || t === 'Q') {
+              const dirs = t === 'B' ? [[-1,-1],[-1,1],[1,-1],[1,1]] : t === 'R' ? [[-1,0],[1,0],[0,-1],[0,1]] : [[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]];
+              for (const [dr, dc] of dirs) {
+                let nr = r + dr, nc = c + dc;
+                while (inB(nr, nc)) {
+                  if (!b[nr][nc]) pushMove(r, c, nr, nc);
+                  else { if (b[nr][nc][0] === opp) pushMove(r, c, nr, nc, { cap: true }); break; }
+                  nr += dr; nc += dc;
+                }
+              }
+            } else if (t === 'K') {
+              for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+                if (!dr && !dc) continue;
+                const nr = r + dr, nc = c + dc;
+                if (inB(nr, nc) && (!b[nr][nc] || b[nr][nc][0] === opp)) pushMove(r, c, nr, nc, { cap: !!b[nr][nc] });
+              }
+              const row = color === 'w' ? 7 : 0;
+              if (r === row && c === 4 && !isSquareAttacked(b, row, 4, opp)) {
+                if (cState[color + 'K'] && !b[row][5] && !b[row][6] && b[row][7] === color + 'R' && !isSquareAttacked(b, row, 5, opp) && !isSquareAttacked(b, row, 6, opp)) {
+                  pushMove(row, 4, row, 6, { castle: 'K' });
+                }
+                if (cState[color + 'Q'] && !b[row][3] && !b[row][2] && !b[row][1] && b[row][0] === color + 'R' && !isSquareAttacked(b, row, 3, opp) && !isSquareAttacked(b, row, 2, opp)) {
+                  pushMove(row, 4, row, 2, { castle: 'Q' });
+                }
+              }
+            }
+          }
+        }
+        return moves;
+      }
+
+      function evaluateBoard(b) {
+        let score = 0;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = b[r][c];
+            if (!p) continue;
+            const center = (3.5 - Math.abs(3.5 - r)) + (3.5 - Math.abs(3.5 - c));
+            score += (p[0] === 'w' ? 1 : -1) * (VALS[p[1]] + center * 4);
+          }
+        }
+        return score;
+      }
+
+      function minimax(b, color, cState, ep, depth, alpha, beta) {
+        const moves = generateLegalMoves(b, color, cState, ep);
+        if (moves.length === 0) {
+          const kp = findKing(b, color);
+          const opp = color === 'w' ? 'b' : 'w';
+          if (kp && isSquareAttacked(b, kp[0], kp[1], opp)) return color === 'w' ? -99999 : 99999;
+          return 0;
+        }
+        if (depth === 0) return evaluateBoard(b);
+        moves.sort((a, x) => (x.cap ? 1 : 0) - (a.cap ? 1 : 0));
+        const opp = color === 'w' ? 'b' : 'w';
+        if (color === 'w') {
+          let best = -Infinity;
+          for (const m of moves) {
+            const { nb, nc, nextEp } = applyRawMove(b, m, cState);
+            best = Math.max(best, minimax(nb, opp, nc, nextEp, depth - 1, alpha, beta));
+            alpha = Math.max(alpha, best);
+            if (beta <= alpha) break;
+          }
+          return best;
+        } else {
+          let best = Infinity;
+          for (const m of moves) {
+            const { nb, nc, nextEp } = applyRawMove(b, m, cState);
+            best = Math.min(best, minimax(nb, opp, nc, nextEp, depth - 1, alpha, beta));
+            beta = Math.min(beta, best);
+            if (beta <= alpha) break;
+          }
+          return best;
+        }
+      }
+
+      function bestMoveFor(color, depth) {
+        const moves = generateLegalMoves(board, color, castling, enPassant);
+        if (!moves.length) return null;
+        if (depth <= 0) return moves[Math.floor(Math.random() * moves.length)];
+        const opp = color === 'w' ? 'b' : 'w';
+        let best = moves[0];
+        let bestScore = color === 'w' ? -Infinity : Infinity;
+        for (const m of moves) {
+          const { nb, nc, nextEp } = applyRawMove(board, m, castling);
+          const s = minimax(nb, opp, nc, nextEp, depth - 1, -Infinity, Infinity) + (Math.random() - 0.5) * 8;
+          if ((color === 'w' && s > bestScore) || (color === 'b' && s < bestScore)) {
+            bestScore = s; best = m;
+          }
+        }
+        return best;
+      }
+
+      function toSAN(m, piece, isCap, inChk, isMate) {
+        if (m.castle === 'K') return 'O-O';
+        if (m.castle === 'Q') return 'O-O-O';
+        const files = 'abcdefgh';
+        const dest = files[m.tc] + (8 - m.tr);
+        let str = piece[1] === 'P' ? (isCap ? files[m.fc] + 'x' + dest : dest) : (piece[1] + (isCap ? 'x' : '') + dest);
+        if (m.promo) str += '=' + m.promo;
+        if (isMate) str += '#'; else if (inChk) str += '+';
+        return str;
+      }
+
+      function updateCoachComment(m, piece) {
+        if (gameMode !== 'coach') return;
+        const bubble = document.getElementById('coach-bubble');
+        const kp = findKing(board, turn);
+        const opp = turn === 'w' ? 'b' : 'w';
+        if (kp && isSquareAttacked(board, kp[0], kp[1], opp)) {
+          bubble.textContent = 'Շախ։ Պաշտպանիր արքային կամ փախիր ապահով դաշտ։';
+          return;
+        }
+        if (m.castle) { bubble.textContent = 'Հիանալի փոխատեղում է։ Արքան ապահով է։'; return; }
+        if (piece[1] === 'P' && (m.tc === 3 || m.tc === 4) && (m.tr === 3 || m.tr === 4)) {
+          bubble.textContent = 'Կենտրոնի վերահսկումը հիանալի ռազմավարություն է։';
+          return;
+        }
+        if (m.cap) { bubble.textContent = 'Լավ վերցնում էր։ Շարունակիր ճնշումը։'; return; }
+        const phrases = [
+          'Լավ քայլ է։ Զարգացրու նաև մյուս խաղաքարերը։',
+          'Հետաքրքիր գաղափար է։ Ուշադիր եղիր մրցակցի սպառնալիքներին։',
+          'Ճիշտ ուղղությամբ ես շարժվում։'
+        ];
+        bubble.textContent = phrases[sanHistory.length % phrases.length];
+      }
+
+      function updateEvalBar() {
+        const wrap = document.getElementById('eval-wrap');
+        if (gameMode !== 'coach' && gameMode !== 'bot') { wrap.classList.remove('visible'); return; }
+        wrap.classList.add('visible');
+        const raw = evaluateBoard(board) / 100;
+        const clamped = Math.max(-8, Math.min(8, raw));
+        document.getElementById('eval-white').style.width = (50 + (clamped / 8) * 45) + '%';
+        document.getElementById('eval-score').textContent = (raw >= 0 ? '+' : '') + raw.toFixed(1);
+      }
+
+      function recordGame(oppName, oppAv, win, resText) {
+        save.historyLog = save.historyLog || [];
+        save.historyLog.unshift({ opp: oppName, av: oppAv, win, res: resText, isOnline: gameMode === 'online' });
+        if (save.historyLog.length > 20) save.historyLog.pop();
+        persist();
+      }
+
+      function executeMove(m, fromRemote = false) {
+        const movedPiece = board[m.fr][m.fc];
+        history.push({ board: cloneBoard(board), turn, castling: { ...castling }, enPassant, lastMove });
+        const { nb, nc, nextEp } = applyRawMove(board, m, castling);
+        board = nb; castling = nc; enPassant = nextEp; lastMove = m;
+        selected = null; legalSel = []; hintMove = null;
+
+        if (selectedTC.sec > 0) {
+          if (turn === 'w') whiteTime += selectedTC.inc; else blackTime += selectedTC.inc;
+        }
+        turn = turn === 'w' ? 'b' : 'w';
+        if (gameMode === 'pvp' && save.rotateBoard) flipped = (turn === 'b');
+
+        const opp = turn === 'w' ? 'b' : 'w';
+        const kp = findKing(board, turn);
+        const inChk = kp ? isSquareAttacked(board, kp[0], kp[1], opp) : false;
+        const nextM = generateLegalMoves(board, turn, castling, enPassant);
+        sanHistory.push(toSAN(m, movedPiece, !!m.cap, inChk, inChk && nextM.length === 0));
+
+        if (inChk) playSound('check'); else if (m.cap) playSound('cap'); else if (m.castle) playSound('castle'); else playSound('move');
+        if (gameMode === 'online' && !fromRemote && socket) {
+          socket.emit('move', { roomId: currentRoomId, move: m });
+        }
+
+        updateCoachComment(m, movedPiece);
+
+        if (nextM.length === 0) {
+          gameOver = true; stopClock();
+          if (inChk) {
+            const win = (gameMode === 'bot' || gameMode === 'coach' || gameMode === 'online') ? (turn !== humanColor) : true;
+            if (gameMode === 'bot' || gameMode === 'coach' || gameMode === 'online') {
+              if (win) { save.stats.won++; if (gameMode === 'online') save.rating += 12; }
+              else { save.stats.lost++; if (gameMode === 'online') save.rating = Math.max(100, save.rating - 8); }
+              recordGame(currentOpp.name, currentOpp.av, win, win ? 'Հաղթանակ · Մատ' : 'Պարտություն · Մատ');
+            }
+            playSound(win ? 'win' : 'lose');
+            showResult(turn === 'w' ? 'Սևերը հաղթեցին' : 'Սպիտակները հաղթեցին', 'Շախ և մատ։');
+          } else {
+            save.stats.draw++; persist(); playSound('draw');
+            showResult('Ոչ-ոքի', 'Պատային իրավիճակ։');
+          }
+          renderBoard();
+          return;
+        }
+
+        renderBoard();
+
+        if ((gameMode === 'bot' || gameMode === 'coach') && turn !== humanColor && !gameOver) {
+          scheduleBotMove();
+        }
+      }
+
+      // Clocks
+      function fmtClock(sec) {
+        if (selectedTC.sec === 0) return '∞';
+        const s = Math.max(0, Math.floor(sec));
+        return `${Math.floor(s / 60)}:${(s % 60) < 10 ? '0' : ''}${s % 60}`;
+      }
+      function updateClocksUI() {
+        const topEl = document.getElementById('opp-clock');
+        const botEl = document.getElementById('me-clock');
+        const botColor = flipped ? 'b' : 'w';
+        const topColor = flipped ? 'w' : 'b';
+        topEl.textContent = fmtClock(topColor === 'w' ? whiteTime : blackTime);
+        botEl.textContent = fmtClock(botColor === 'w' ? whiteTime : blackTime);
+        topEl.classList.toggle('active-turn', !gameOver && turn === topColor);
+        botEl.classList.toggle('active-turn', !gameOver && turn === botColor);
+      }
+      function stopClock() { if (clockIv) { clearInterval(clockIv); clockIv = null; } }
+      function startClock() {
+        stopClock();
+        if (selectedTC.sec === 0) { updateClocksUI(); return; }
+        clockIv = setInterval(() => {
+          if (gameOver || currentScreen !== 'game') return;
+          if (gameMode === 'online' && !onlineReady) return;
+          if (turn === 'w') {
+            whiteTime--;
+            if (whiteTime <= 0) { gameOver = true; stopClock(); showResult('Սևերը հաղթեցին', 'Սպիտակների ժամանակը սպառվեց։'); }
+          } else {
+            blackTime--;
+            if (blackTime <= 0) { gameOver = true; stopClock(); showResult('Սպիտակները հաղթեցին', 'Սևերի ժամանակը սպառվեց։'); }
+          }
+          updateClocksUI();
+        }, 1000);
+      }
+
+      function renderBoard() {
+        const el = document.getElementById('board');
+        el.innerHTML = '';
+        const opp = turn === 'w' ? 'b' : 'w';
+        const kp = findKing(board, turn);
+        const inChk = kp ? isSquareAttacked(board, kp[0], kp[1], opp) : false;
+        const files = 'abcdefgh';
+
+        for (let vr = 0; vr < 8; vr++) {
+          for (let vc = 0; vc < 8; vc++) {
+            const r = flipped ? 7 - vr : vr;
+            const c = flipped ? 7 - vc : vc;
+            const sq = document.createElement('div');
+            sq.className = 'sq ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+            if (lastMove && ((lastMove.fr === r && lastMove.fc === c) || (lastMove.tr === r && lastMove.tc === c))) sq.classList.add('last-move');
+            if (selected && selected.r === r && selected.c === c) sq.classList.add('selected');
+            if (inChk && kp && kp[0] === r && kp[1] === c) sq.classList.add('in-check');
+
+            if (vc === 0) { const rk = document.createElement('span'); rk.className = 'coord-rank'; rk.textContent = 8 - r; sq.appendChild(rk); }
+            if (vr === 7) { const fl = document.createElement('span'); fl.className = 'coord-file'; fl.textContent = files[c]; sq.appendChild(fl); }
+
+            const p = board[r][c];
+            if (p) {
+              const sp = document.createElement('span');
+              sp.className = 'piece ' + (p[0] === 'w' ? 'pw' : 'pb');
+              sp.innerHTML = getPieceSvg(p);
+              sq.appendChild(sp);
+            }
+            const mv = legalSel.find(m => m.tr === r && m.tc === c);
+            if (mv && save.showMoves) {
+              const ind = document.createElement('div');
+              ind.className = p ? 'legal-ring' : 'legal-dot';
+              sq.appendChild(ind);
+            }
+            sq.addEventListener('click', () => onSquareClick(r, c));
+            el.appendChild(sq);
+          }
+        }
+
+        const line = document.getElementById('hint-line');
+        if (hintMove) {
+          line.setAttribute('x1', (flipped ? 7 - hintMove.fc : hintMove.fc) * 100 + 50);
+          line.setAttribute('y1', (flipped ? 7 - hintMove.fr : hintMove.fr) * 100 + 50);
+          line.setAttribute('x2', (flipped ? 7 - hintMove.tc : hintMove.tc) * 100 + 50);
+          line.setAttribute('y2', (flipped ? 7 - hintMove.tr : hintMove.tr) * 100 + 50);
+          line.style.display = 'block';
+        } else { line.style.display = 'none'; }
+
+        const strip = document.getElementById('moves-strip');
+        strip.innerHTML = '';
+        for (let i = 0; i < sanHistory.length; i += 2) {
+          const span = document.createElement('span');
+          span.className = 'mv-chip';
+          span.textContent = `${Math.floor(i / 2) + 1}. ${sanHistory[i]}${sanHistory[i + 1] ? ' ' + sanHistory[i + 1] : ''}`;
+          strip.appendChild(span);
+        }
+        strip.scrollLeft = strip.scrollWidth;
+
+        const userName = (save.user && save.user.name) ? save.user.name : 'Խաղացող';
+        if (gameMode === 'pvp') {
+          document.getElementById('me-name').textContent = ipWhiteIsUser ? userName : 'Մրցակից';
+          document.getElementById('opp-name').textContent = ipWhiteIsUser ? 'Մրցակից' : userName;
+          document.getElementById('me-av').textContent = '♔';
+          document.getElementById('opp-av').textContent = '♚';
+          document.getElementById('me-elo').textContent = '';
+          document.getElementById('opp-elo').textContent = '';
+        } else {
+          document.getElementById('me-name').textContent = userName;
+          document.getElementById('me-elo').textContent = `(${save.rating})`;
+          document.getElementById('me-av').textContent = '♛';
+          document.getElementById('opp-name').textContent = currentOpp.name;
+          document.getElementById('opp-elo').textContent = `(${currentOpp.elo})`;
+          document.getElementById('opp-av').textContent = currentOpp.av;
+        }
+        updateEvalBar();
+        updateClocksUI();
+      }
+
+      function onSquareClick(r, c) {
+        if (gameOver) return;
+        if ((gameMode === 'bot' || gameMode === 'coach') && turn !== humanColor) return;
+        if (gameMode === 'online' && (!onlineReady || turn !== humanColor)) return;
+
+        const mvList = legalSel.filter(m => m.tr === r && m.tc === c);
+        if (mvList.length) {
+          if (mvList.length > 1) {
+            const row = document.getElementById('promo-row');
+            row.innerHTML = '';
+            mvList.forEach(m => {
+              const b = document.createElement('button');
+              b.className = 'promo-btn';
+              b.innerHTML = getPieceSvg(turn + m.promo);
+              b.onclick = () => { document.getElementById('modal-promo').classList.remove('visible'); executeMove(m); };
+              row.appendChild(b);
+            });
+            document.getElementById('modal-promo').classList.add('visible');
+            return;
+          }
+          executeMove(mvList[0]);
+          return;
+        }
+        const p = board[r][c];
+        if (p && p[0] === turn) {
+          selected = { r, c };
+          legalSel = generateLegalMoves(board, turn, castling, enPassant).filter(m => m.fr === r && m.fc === c);
+        } else { selected = null; legalSel = []; }
+        renderBoard();
+      }
+
+      function showResult(title, msg) {
+        document.getElementById('res-title').textContent = title;
+        document.getElementById('res-msg').textContent = msg;
+        document.getElementById('modal-result').classList.add('visible');
+      }
+
+      function askConfirm(onYes) {
+        const modal = document.getElementById('modal-confirm');
+        modal.classList.add('visible');
+        document.getElementById('cf-yes').onclick = () => { modal.classList.remove('visible'); onYes(); };
+        document.getElementById('cf-no').onclick = () => { modal.classList.remove('visible'); };
+      }
+
+      function startMatch(mode, opts = {}) {
+        if (botThinkTimer) { clearTimeout(botThinkTimer); botThinkTimer = null; }
+        gameMode = mode;
+        document.getElementById('modal-result').classList.remove('visible');
+        initStandard();
+        whiteTime = selectedTC.sec || 600;
+        blackTime = selectedTC.sec || 600;
+
+        document.getElementById('coach-bar').classList.toggle('visible', mode === 'coach');
+        if (mode === 'coach') document.getElementById('coach-bubble').textContent = 'Բարև։ Կատարիր առաջին քայլը, և ես կվերլուծեմ այն։';
+
+        if (mode === 'bot') {
+          currentOpp = { name: selectedBot.name, elo: selectedBot.elo, av: selectedBot.av };
+          aiDepth = selectedBot.depth;
+          humanColor = botSide === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : botSide;
+          flipped = humanColor === 'b';
+        } else if (mode === 'coach') {
+          currentOpp = { name: 'Մարզիչ', elo: selectedCoach.elo, av: '🧔' };
+          aiDepth = selectedCoach.depth;
+          humanColor = coachSide === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : coachSide;
+          flipped = humanColor === 'b';
+        } else if (mode === 'pvp') {
+          humanColor = 'w'; flipped = false;
+        } else if (mode === 'online') {
+          currentOpp = opts.opp || { name: 'Օնլայն մրցակից', elo: 'Live', av: '🌐' };
+        }
+
+        showScreen('game');
+        startClock();
+
+        if ((mode === 'bot' || mode === 'coach') && turn !== humanColor) {
+          scheduleBotMove();
+        }
+      }
+
+      function renderBots() {
+        const wrap = document.getElementById('bots-container');
+        wrap.innerHTML = '';
+        BOTS.forEach(group => {
+          const lbl = document.createElement('div');
+          lbl.className = 'bot-tier-lbl';
+          lbl.textContent = group.tier;
+          wrap.appendChild(lbl);
+          const grid = document.createElement('div');
+          grid.className = 'bots-grid';
+          group.list.forEach(bot => {
+            const card = document.createElement('div');
+            card.className = 'bot-card' + (selectedBot.name === bot.name ? ' selected' : '');
+            card.innerHTML = `<div class="bot-av">${bot.av}</div><div class="bot-name">${bot.name}</div><div class="bot-elo">${bot.elo}</div>`;
+            card.onclick = () => {
+              selectedBot = bot;
+              document.getElementById('sel-bot-av').textContent = bot.av;
+              document.getElementById('sel-bot-name').textContent = `${bot.name} (${bot.elo})`;
+              document.getElementById('sel-bot-quote').textContent = bot.quote;
+              renderBots();
+            };
+            grid.appendChild(card);
+          });
+          wrap.appendChild(grid);
+        });
+      }
+
+      function renderCoachLevels() {
+        const wrap = document.getElementById('coach-levels');
+        wrap.innerHTML = '';
+        COACH_LEVELS.forEach(lv => {
+          const item = document.createElement('div');
+          item.className = 'list-item';
+          item.style.borderColor = selectedCoach.elo === lv.elo ? 'var(--green)' : 'var(--border)';
+          item.innerHTML = `<div class="li-title">${lv.name}</div><div class="li-sub">(${lv.elo})</div>`;
+          item.onclick = () => { selectedCoach = lv; renderCoachLevels(); };
+          wrap.appendChild(item);
+        });
+      }
+
+      function renderTournaments(tab = 'live') {
+        const list = document.getElementById('tourn-list');
+        list.innerHTML = '';
+        if (tab === 'live') {
+          TOURNAMENTS.forEach(t => {
+            const row = document.createElement('div');
+            row.className = 'list-item';
+            row.innerHTML = `<div class="li-left"><div class="li-av">🏆</div><div><div class="li-title">${t.title}</div><div class="li-sub">${t.players} · ${t.round}</div></div></div><button class="mini-green" type="button">Խաղալ</button>`;
+            row.onclick = () => { selectedTC = { sec: t.sec, inc: t.inc, lbl: t.title }; document.getElementById('lbl-tc-current').textContent = t.title; startOnlineSearch(); };
+            list.appendChild(row);
+          });
+        } else {
+          const myName = save.user ? save.user.name : 'Դուք';
+          const row = document.createElement('div');
+          row.className = 'list-item';
+          row.innerHTML = `<div class="li-left"><div class="li-av">#1</div><div class="li-title">${myName}</div></div><div class="li-sub">${save.rating}</div>`;
+          list.appendChild(row);
+        }
+      }
+
+      let pendingModalFrom = '';
+      function showIncomingReqModal(fromName) {
+        playSound('notify');
+        pendingModalFrom = fromName;
+        document.getElementById('freq-modal-msg').textContent = `${fromName}-ը ցանկանում է ավելացնել քեզ իր ընկերների ցանկում։`;
+        document.getElementById('modal-freq').classList.add('visible');
+      }
+
+      function acceptFriendReq(name) {
+        save.friendRequests = (save.friendRequests || []).filter(r => r.toLowerCase() !== name.toLowerCase());
+        save.friends = save.friends || [];
+        if (!save.friends.some(f => f.name.toLowerCase() === name.toLowerCase())) {
+          save.friends.push({ name });
+        }
+        persist();
+        if (socket && save.user) socket.emit('friend_accept', { from: save.user.name, to: name });
+        renderFriends();
+        renderHomeLists();
+      }
+
+      function declineFriendReq(name) {
+        save.friendRequests = (save.friendRequests || []).filter(r => r.toLowerCase() !== name.toLowerCase());
+        persist();
+        renderFriends();
+      }
+
+      function sendFriendRequest(targetName) {
+        if (!targetName || targetName.length < 2) return;
+        const st = document.getElementById('friend-status');
+        const isBotName = BOTS.some(t => t.list.some(b => b.name.toLowerCase() === targetName.toLowerCase()));
+        if (isBotName) {
+          if (st) st.textContent = 'Ռոբոտներին հնարավոր չէ ընկեր ավելացնել։';
+          return;
+        }
+        if (st) st.textContent = `Հարցումն ուղարկվեց ${targetName}-ին։ Նրա մոտ կհայտնվի ✓ և ✕։`;
+        if (typeof window.io === 'function') {
+          ensureSocket(st || { textContent: '' });
+          if (socket && save.user) socket.emit('friend_request', { from: save.user.name, to: targetName });
+        }
+      }
+
+      function renderFriends() {
+        const reqs = save.friendRequests || [];
+        const reqWrap = document.getElementById('friend-reqs-wrap');
+        const reqList = document.getElementById('friend-reqs-list');
+        document.getElementById('req-count').textContent = String(reqs.length);
+        reqWrap.style.display = reqs.length ? 'flex' : 'none';
+        reqList.innerHTML = '';
+        reqs.forEach(name => {
+          const row = document.createElement('div');
+          row.className = 'list-item';
+          row.innerHTML = `<div class="li-left"><div class="li-av">👤+</div><div><div class="li-title">${name}</div><div class="li-sub">Սպասում է հաստատման</div></div></div><div style="display:flex;gap:6px;"><button class="mini-green btn-acc" type="button">✓</button><button class="mini-dark btn-dec" type="button" style="color:#f87171;">✕</button></div>`;
+          row.querySelector('.btn-acc').onclick = () => acceptFriendReq(name);
+          row.querySelector('.btn-dec').onclick = () => declineFriendReq(name);
+          reqList.appendChild(row);
+        });
+
+        const frList = save.friends || [];
+        document.getElementById('fr-count').textContent = String(frList.length);
+        const list = document.getElementById('friends-list');
+        list.innerHTML = '';
+        if (!frList.length) {
+          list.innerHTML = '<div class="panel" style="text-align:center;color:var(--muted);font-size:13px;">Դեռ ընկերներ չունես։ Գրիր ընկերոջդ նիկնեյմը և սեղմիր 👤+՝ հարցում ուղարկելու համար։</div>';
+          return;
+        }
+        frList.forEach((fr, idx) => {
+          const row = document.createElement('div');
+          row.className = 'list-item';
+          row.innerHTML = `<div class="li-left"><div class="li-av">👤</div><div><div class="li-title">${fr.name}</div><div class="li-sub">Ընկեր</div></div></div><div style="display:flex;gap:6px;"><button class="mini-green btn-inv" type="button">Հրավիրել</button><button class="mini-dark btn-del" type="button">✕</button></div>`;
+          row.querySelector('.btn-inv').onclick = (e) => {
+            e.stopPropagation();
+            invitedFriend = fr.name;
+            document.getElementById('fs-opp-lbl').textContent = `ընդդեմ ${fr.name}`;
+            document.getElementById('fs-time-lbl').textContent = selectedTC.lbl;
+            showScreen('friendSetup');
+          };
+          row.querySelector('.btn-del').onclick = (e) => {
+            e.stopPropagation();
+            save.friends.splice(idx, 1);
+            persist();
+            renderFriends();
+          };
+          list.appendChild(row);
+        });
+      }
+
+      function ensureSocket(stEl) {
+        if (typeof window.io !== 'function') { stEl.textContent = 'Ստուգեք ինտերնետը (Socket.io)'; return false; }
+        if (!socket) {
+          socket = window.io(SERVER_URL);
+          socket.on('connect', () => {
+            if (save.user && save.user.name) socket.emit('register_user', save.user.name);
+          });
+          socket.on('searching', () => { stEl.textContent = 'Որոնվում է հակառակորդ... Սպասեք'; });
+          socket.on('assigned_color', (payload) => {
+            const col = typeof payload === 'string' ? payload : payload.color;
+            if (payload && payload.roomId) currentRoomId = payload.roomId;
+            humanColor = col; flipped = (col === 'b'); onlineReady = (col === 'b');
+            startMatch('online', { opp: { name: 'Օնլայն մրցակից', elo: 'Live', av: '🌐' } });
+          });
+          socket.on('match_start', () => { onlineReady = true; renderBoard(); });
+          socket.on('opponent_move', (mv) => { if (gameMode === 'online') executeMove(mv, true); });
+          socket.on('friend_request', (data) => {
+            if (!save.user || !data || !data.from) return;
+            if (data.to && data.to.toLowerCase() !== save.user.name.toLowerCase()) return;
+            save.friendRequests = save.friendRequests || [];
+            if (!save.friendRequests.includes(data.from)) save.friendRequests.push(data.from);
+            persist();
+            showIncomingReqModal(data.from);
+          });
+          socket.on('friend_accepted', (data) => {
+            if (!save.user || !data || !data.from) return;
+            if (data.to && data.to.toLowerCase() !== save.user.name.toLowerCase()) return;
+            save.friends = save.friends || [];
+            if (!save.friends.some(f => f.name.toLowerCase() === data.from.toLowerCase())) {
+              save.friends.push({ name: data.from });
+              persist();
+              renderFriends();
+              renderHomeLists();
+            }
+          });
+          socket.on('opponent_left', () => {
+            if (gameMode === 'online' && !gameOver) {
+              gameOver = true; stopClock(); save.stats.won++; save.rating += 12; persist();
+              showResult('Հակառակորդը դուրս եկավ', 'Դուք հաղթեցիք։');
+            }
+          });
+          socket.on('connect_error', () => { stEl.textContent = 'Սերվերը արթնանում է, սպասեք մի քանի վայրկյան...'; });
+        }
+        return true;
+      }
+
+      function startOnlineSearch(friendName = '') {
+        const targetFriend = (typeof friendName === 'string' && friendName.trim()) ? friendName.trim() : '';
+        showScreen('searching');
+        const stEl = document.getElementById('search-status');
+        const subEl = document.getElementById('search-sub');
+        if (!ensureSocket(stEl)) return;
+        stEl.textContent = targetFriend ? `Հրավիրում է ${targetFriend}-ին...` : 'Որոնվում է հակառակորդ...';
+        if (subEl) subEl.textContent = targetFriend ? 'Սպասում ենք ընկերոջ պատասխանին' : 'Միանում է օնլայն սերվերին';
+        socket.emit('find_match');
+      }
+
+      // Onboarding & Account Lookup
+      function handleEmailEntry(em) {
+        const key = em.toLowerCase();
+        save.accounts = save.accounts || {};
+        if (save.accounts[key]) {
+          save.user = save.accounts[key];
+          persist();
+          showScreen('home');
+        } else {
+          tempEmail = key;
+          document.getElementById('nick-email-lbl').textContent = `${key} — գրեք Ձեր նիկնեյմը`;
+          document.getElementById('nick-input').value = '';
+          document.getElementById('nick-err').textContent = '';
+          document.getElementById('modal-nickname').classList.add('visible');
+        }
+      }
+
+      const GOOGLE_CLIENT_ID = '781550103385-ims7fbl4vnvsb5nsguhv45vcvs8ju57c.apps.googleusercontent.com';
+      let googleTokenClient = null;
+
+      function openFallbackGoogleModal() {
+        const list = document.getElementById('g-saved-list');
+        list.innerHTML = '';
+        save.accounts = save.accounts || {};
+        Object.values(save.accounts).forEach(acc => {
+          const row = document.createElement('div');
+          row.className = 'list-item';
+          row.innerHTML = `<div class="li-left"><div class="li-av">G</div><div><div class="li-title">${acc.name}</div><div class="li-sub">${acc.email}</div></div></div>`;
+          row.onclick = () => {
+            document.getElementById('modal-google').classList.remove('visible');
+            handleEmailEntry(acc.email);
+          };
+          list.appendChild(row);
+        });
+        document.getElementById('g-err').textContent = '';
+        document.getElementById('modal-google').classList.add('visible');
+      }
+
+      function openGooglePicker() {
+        if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+          try {
+            if (!googleTokenClient) {
+              googleTokenClient = window.google.accounts.oauth2.initTokenClient({
+                client_id: GOOGLE_CLIENT_ID,
+                scope: 'openid email profile',
+                callback: async (resp) => {
+                  if (!resp || !resp.access_token) {
+                    openFallbackGoogleModal();
+                    return;
+                  }
+                  try {
+                    const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                      headers: { Authorization: 'Bearer ' + resp.access_token }
+                    });
+                    const info = await r.json();
+                    if (info && info.email) {
+                      const key = info.email.toLowerCase();
+                      save.accounts = save.accounts || {};
+                      if (save.accounts[key]) {
+                        save.user = save.accounts[key];
+                        persist();
+                        showScreen('home');
+                      } else {
+                        tempEmail = key;
+                        document.getElementById('nick-email-lbl').textContent = `${key} — գրեք Ձեր նիկնեյմը`;
+                        document.getElementById('nick-input').value = info.given_name || info.name || '';
+                        document.getElementById('nick-err').textContent = '';
+                        document.getElementById('modal-nickname').classList.add('visible');
+                      }
+                    } else {
+                      openFallbackGoogleModal();
+                    }
+                  } catch (e) {
+                    openFallbackGoogleModal();
+                  }
+                },
+                error_callback: () => {
+                  openFallbackGoogleModal();
+                }
+              });
+            }
+            googleTokenClient.requestAccessToken({ prompt: 'select_account' });
+            return;
+          } catch (e) {}
+        }
+        openFallbackGoogleModal();
+      }
+
+      document.getElementById('btn-cont-email').addEventListener('click', () => showScreen('regEmail'));
+      document.getElementById('btn-login-top').addEventListener('click', () => showScreen('regEmail'));
+      document.getElementById('btn-cont-google').addEventListener('click', openGooglePicker);
+      document.getElementById('g-cancel').addEventListener('click', () => document.getElementById('modal-google').classList.remove('visible'));
+      document.getElementById('g-next').addEventListener('click', () => {
+        const em = document.getElementById('g-email-input').value.trim();
+        const err = document.getElementById('g-err');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { err.textContent = 'Մուտքագրեք ճիշտ էլ. փոստ'; return; }
+        err.textContent = '';
+        document.getElementById('modal-google').classList.remove('visible');
+        handleEmailEntry(em);
+      });
+      document.getElementById('btn-email-next').addEventListener('click', () => {
+        const em = document.getElementById('reg-email').value.trim();
+        const err = document.getElementById('err-email');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { err.textContent = 'Մուտքագրեք ճիշտ էլ. փոստ'; return; }
+        err.textContent = '';
+        handleEmailEntry(em);
+      });
+      document.getElementById('nick-cancel').addEventListener('click', () => document.getElementById('modal-nickname').classList.remove('visible'));
+      document.getElementById('nick-save').addEventListener('click', () => {
+        const nm = document.getElementById('nick-input').value.trim();
+        const err = document.getElementById('nick-err');
+        if (nm.length < 2) { err.textContent = 'Նիկնեյմը պետք է լինի առնվազն 2 տառ'; return; }
+        err.textContent = '';
+        const newUser = { email: tempEmail, name: nm, subPlan: null, subExpiresAt: 0 };
+        save.accounts = save.accounts || {};
+        save.accounts[tempEmail] = newUser;
+        save.user = newUser;
+        persist();
+        document.getElementById('modal-nickname').classList.remove('visible');
+        showScreen('home');
+      });
+
+      // Bottom Nav & Home Quick Actions
+      document.getElementById('btn-sticky-play').addEventListener('click', () => showScreen('menu'));
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.nav;
+          if (target === 'friend') renderFriends();
+          if (target === 'tournaments') renderTournaments('live');
+          showScreen(target);
+        });
+      });
+      document.getElementById('hq-bots').addEventListener('click', () => { renderBots(); showScreen('bots'); });
+      document.getElementById('hq-coach').addEventListener('click', () => { renderCoachLevels(); showScreen('coach'); });
+      document.getElementById('hq-tourn').addEventListener('click', () => { renderTournaments('live'); showScreen('tournaments'); });
+      document.getElementById('hq-all-friends').addEventListener('click', () => { renderFriends(); showScreen('friend'); });
+      document.getElementById('btn-friends-top').addEventListener('click', () => { renderFriends(); showScreen('friend'); });
+      document.getElementById('home-av').addEventListener('click', () => showScreen('settings'));
+
+      // Menu & Mode Controls
+      document.getElementById('btn-time-pill').addEventListener('click', () => { timeReturnScreen = 'menu'; showScreen('time'); });
+      document.querySelectorAll('.tc-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('.tc-btn').forEach(x => x.classList.remove('selected'));
+          b.classList.add('selected');
+          selectedTC = { sec: parseInt(b.dataset.sec, 10), inc: parseInt(b.dataset.inc, 10), lbl: b.dataset.lbl };
+          document.getElementById('lbl-tc-current').textContent = selectedTC.lbl;
+          document.getElementById('fs-time-lbl').textContent = selectedTC.lbl;
+          showScreen(timeReturnScreen);
+        });
+      });
+
+      document.getElementById('btn-start-online').addEventListener('click', () => startOnlineSearch(''));
+      document.getElementById('btn-cancel-search').addEventListener('click', () => showScreen('menu'));
+      document.getElementById('go-tournaments').addEventListener('click', () => { renderTournaments('live'); showScreen('tournaments'); });
+      document.getElementById('tab-t-live').addEventListener('click', () => {
+        document.getElementById('tab-t-live').classList.add('active');
+        document.getElementById('tab-t-lead').classList.remove('active');
+        renderTournaments('live');
+      });
+      document.getElementById('tab-t-lead').addEventListener('click', () => {
+        document.getElementById('tab-t-lead').classList.add('active');
+        document.getElementById('tab-t-live').classList.remove('active');
+        renderTournaments('lead');
+      });
+
+      document.getElementById('go-friend').addEventListener('click', () => { renderFriends(); showScreen('friend'); });
+      document.getElementById('btn-add-friend').addEventListener('click', () => {
+        const inp = document.getElementById('add-friend-input');
+        const nm = inp.value.trim();
+        if (nm.length < 2) return;
+        sendFriendRequest(nm);
+        inp.value = '';
+      });
+      document.getElementById('freq-accept').addEventListener('click', () => {
+        document.getElementById('modal-freq').classList.remove('visible');
+        if (pendingModalFrom) acceptFriendReq(pendingModalFrom);
+      });
+      document.getElementById('freq-decline').addEventListener('click', () => {
+        document.getElementById('modal-freq').classList.remove('visible');
+        if (pendingModalFrom) declineFriendReq(pendingModalFrom);
+      });
+
+      document.getElementById('go-bots').addEventListener('click', () => { renderBots(); showScreen('bots'); });
+      document.querySelectorAll('#bot-side-row .side-box').forEach(b => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('#bot-side-row .side-box').forEach(x => x.classList.remove('selected'));
+          b.classList.add('selected');
+          botSide = b.dataset.side;
+        });
+      });
+      document.getElementById('btn-play-bot').addEventListener('click', () => startMatch('bot'));
+
+      document.getElementById('go-coach').addEventListener('click', () => { renderCoachLevels(); showScreen('coach'); });
+      document.querySelectorAll('#coach-side-row .side-box').forEach(b => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('#coach-side-row .side-box').forEach(x => x.classList.remove('selected'));
+          b.classList.add('selected');
+          coachSide = b.dataset.side;
+        });
+      });
+      document.getElementById('btn-play-coach').addEventListener('click', () => startMatch('coach'));
+
+      document.getElementById('go-inperson').addEventListener('click', () => {
+        const uname = save.user ? save.user.name : 'Խաղացող';
+        document.getElementById('ip-white-name').textContent = ipWhiteIsUser ? uname : 'Մրցակից';
+        document.getElementById('ip-black-name').textContent = ipWhiteIsUser ? 'Մրցակից' : uname;
+        showScreen('inperson');
+      });
+      document.getElementById('btn-swap-ip').addEventListener('click', () => {
+        ipWhiteIsUser = !ipWhiteIsUser;
+        const uname = save.user ? save.user.name : 'Խաղացող';
+        document.getElementById('ip-white-name').textContent = ipWhiteIsUser ? uname : 'Մրցակից';
+        document.getElementById('ip-black-name').textContent = ipWhiteIsUser ? 'Մրցակից' : uname;
+      });
+      const togRotate = document.getElementById('tog-rotate');
+      togRotate.classList.toggle('on', save.rotateBoard);
+      togRotate.addEventListener('click', () => { save.rotateBoard = !save.rotateBoard; togRotate.classList.toggle('on', save.rotateBoard); persist(); });
+      document.getElementById('btn-play-ip').addEventListener('click', () => startMatch('pvp'));
+
+      document.getElementById('fs-time-row').addEventListener('click', () => { timeReturnScreen = 'friendSetup'; showScreen('time'); });
+      document.getElementById('fs-type-row').addEventListener('click', () => showScreen('gameType'));
+      document.getElementById('tog-fs-rated').addEventListener('click', (e) => e.currentTarget.classList.toggle('on'));
+      document.querySelectorAll('#fs-side-row .side-box').forEach(b => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('#fs-side-row .side-box').forEach(x => x.classList.remove('selected'));
+          b.classList.add('selected');
+          friendSide = b.dataset.side;
+        });
+      });
+      document.querySelectorAll('.type-opt').forEach(opt => {
+        opt.addEventListener('click', () => {
+          document.querySelectorAll('.type-opt').forEach(x => x.style.borderColor = 'var(--border)');
+          opt.style.borderColor = 'var(--green)';
+          selectedGameType = opt.dataset.type;
+          const names = { standard: 'Ստանդարտ ›', chess960: 'Շախմատ 960 ›', balanced: 'Հավասարակշռված ›' };
+          document.getElementById('fs-type-lbl').textContent = names[selectedGameType];
+          showScreen('friendSetup');
+        });
+      });
+      document.getElementById('btn-fs-play').addEventListener('click', () => startOnlineSearch(invitedFriend));
+
+      // Settings & Paid Subscription ($7.123 / month, $85.476 / year)
+      btnSettings.addEventListener('click', () => showScreen('settings'));
+      btnBack.addEventListener('click', () => {
+        if (currentScreen === 'regEmail') showScreen('welcome');
+        else if (currentScreen === 'game' && !gameOver && history.length > 0) askConfirm(() => { stopClock(); showScreen('home'); });
+        else if (currentScreen === 'gameType') showScreen('friendSetup');
+        else if (currentScreen === 'friendSetup') showScreen('friend');
+        else if (currentScreen === 'settings') showScreen(prevScreen);
+        else showScreen('home');
+      });
+
+      document.getElementById('btn-save-name').addEventListener('click', () => {
+        if (!save.user) return;
+        const newName = document.getElementById('set-name').value.trim();
+        if (newName.length >= 2) {
+          save.user.name = newName;
+          if (save.accounts) save.accounts[save.user.email] = save.user;
+          persist();
+          updateUserUI();
+        }
+      });
+
+      const togMoves = document.getElementById('tog-moves');
+      const togSound = document.getElementById('tog-sound');
+      togMoves.classList.toggle('on', save.showMoves);
+      togSound.classList.toggle('on', save.sound);
+      togMoves.addEventListener('click', () => { save.showMoves = !save.showMoves; togMoves.classList.toggle('on', save.showMoves); persist(); });
+      togSound.addEventListener('click', () => { save.sound = !save.sound; togSound.classList.toggle('on', save.sound); persist(); if (save.sound) playSound('notify'); });
+
+      function updateStatsLine() {
+        document.getElementById('lbl-stats-line').textContent = `Հ՝ ${save.stats.won} | Ո՝ ${save.stats.draw} | Պ՝ ${save.stats.lost}`;
+      }
+      updateStatsLine();
+      document.getElementById('btn-reset-stats').addEventListener('click', () => {
+        save.stats = { won: 0, draw: 0, lost: 0 }; save.historyLog = []; persist(); updateStatsLine(); renderHomeLists();
+      });
+      document.getElementById('btn-logout').addEventListener('click', () => {
+        save.user = null; persist(); showScreen('welcome');
+      });
+
+      // Bottom Game Toolbar
+      document.getElementById('tb-options').addEventListener('click', () => showScreen('settings'));
+      document.getElementById('tb-resign').addEventListener('click', () => {
+        if (gameOver) { showScreen('home'); return; }
+        askConfirm(() => {
+          gameOver = true; stopClock();
+          recordGame(currentOpp.name, currentOpp.av, false, 'Հանձնվել է');
+          showResult('Խաղն ավարտվեց', 'Դուք հանձնվեցիք։');
+        });
+      });
+      document.getElementById('tb-hint').addEventListener('click', () => {
+        if (gameOver) return;
+        hintMove = bestMoveFor(turn, 2);
+        renderBoard();
+      });
+      document.getElementById('tb-undo').addEventListener('click', () => {
+        if (!history.length || gameOver || gameMode === 'online') return;
+        const steps = ((gameMode === 'bot' || gameMode === 'coach') && history.length >= 2 && turn === humanColor) ? 2 : 1;
+        for (let i = 0; i < steps && history.length; i++) {
+          const prev = history.pop(); sanHistory.pop();
+          board = prev.board; turn = prev.turn; castling = prev.castling; enPassant = prev.enPassant; lastMove = prev.lastMove;
+        }
+        selected = null; legalSel = []; hintMove = null;
+        renderBoard();
+      });
+
+      document.getElementById('res-menu').addEventListener('click', () => {
+        document.getElementById('modal-result').classList.remove('visible');
+        showScreen('home');
+      });
+      document.getElementById('res-next').addEventListener('click', () => {
+        if (gameMode === 'online') { document.getElementById('modal-result').classList.remove('visible'); startOnlineSearch(); }
+        else startMatch(gameMode);
+      });
+
+      if (save.user && save.user.email && save.user.name) {
+        showScreen('home');
+      } else {
+        showScreen('welcome');
+      }
+    })();
+  </script>
+</body>
+</html>
